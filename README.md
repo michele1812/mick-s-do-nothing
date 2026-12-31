@@ -20,6 +20,8 @@ Poi apri `http://localhost:8000`.
 
 Il gioco è un sito statico: bastano i file di questa cartella, senza build né server. Tutti i percorsi sono relativi, quindi funziona in una sottocartella qualsiasi.
 
+> **Attenzione:** carica tutta la cartella, comprese le sottocartelle `vendor/` (con `three.min.js`, serve per la modalità 3D) e `FOTO PROTAGONISTA/` / `FOTO SIGARETTA ELETTRONICA/`. Se `vendor/three.min.js` manca, il 2D funziona ma il 3D no.
+
 ### Modo più facile: Netlify Drop
 
 1. Vai su <https://app.netlify.com/drop> (serve solo un account gratuito).
