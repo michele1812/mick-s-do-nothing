@@ -3589,6 +3589,15 @@
   function actionQ3D() { if (isToolActive()) kickLeft3D(); else useSlot3D(); }
   function actionR3D() { if (isToolActive()) rightStrike3D(); else roll3D(); }
   function actionG3D() { if (isToolActive()) carryToggle3D(); else smoke3D('joint'); }
+  // Tasto grande Azione su mobile: usa l'oggetto selezionato (sigaretta, canna,
+  // e-cig, energetica, erba) oppure fa l'azione E (compra, vendi, entra, rolla se hai erba...).
+  function actionSmart3D() {
+    if (!S.active || S.state !== 'play') return;
+    ensureToolSlot();
+    const it = S.inv[S.invSel];
+    if (it && it.kind !== TOOL_KIND) { useSlot3D(); return; }
+    action3D();
+  }
 
   /* ---------- CORPO A CORPO (SLOT 1): PUGNO, CALCIO, COLPO DESTRO ---------- */
   function strike3D(type) {
@@ -5843,7 +5852,7 @@
         if (!b || !S.active || S.state !== 'play') return;
         e.preventDefault();
         const act = b.dataset.act;
-        if (act === 'e') action3D();
+        if (act === 'e') actionSmart3D();
         else if (act === 'q') actionQ3D();
         else if (act === 'r') actionR3D();
         else if (act === 'f') punch3D();
@@ -5954,6 +5963,7 @@
       isActive: () => S.active,
       isPlaying: () => S.active && S.state === 'play' && S.pendingWin <= 0,
       action: action3D,
+      actionSmart: actionSmart3D,
       deactivate: deactivate3D,
       start: start3D,
       startOpen: () => start3D('open'),

@@ -1137,7 +1137,6 @@ kbd {
 .t3btn:active small, .t3btn.held small { color: #17212b; }
 @media (hover: none), (pointer: coarse) {
   body.mode3d-open .touch-controls:not(.off) .touch3d { display: flex; }
-  body.mode3d-open .touch-controls:not(.off) .tbtn.action { display: none; }
 }
 
 .rotate-note {

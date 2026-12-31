@@ -3049,7 +3049,7 @@ function bindUi() {
   touchAction.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     touchAction.classList.add('held');
-    if (window.__pino3d && window.__pino3d.isActive && window.__pino3d.isActive()) window.__pino3d.action();
+    if (window.__pino3d && window.__pino3d.isActive && window.__pino3d.isActive()) (window.__pino3d.actionSmart || window.__pino3d.action)();
     else if (game.state === 'playing') handleAction();
     try { touchAction.setPointerCapture(e.pointerId); } catch (err) { /* ignora */ }
   });
