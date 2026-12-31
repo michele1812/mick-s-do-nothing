@@ -1,0 +1,11 @@
+url ok
+connect ok on ws://localhost:3996
+createRoom ok: LD5ZG p1
+raw Bob joined: p2
+snapshot sees Bob; snapCount=8
+interpolation ok (10.19 -> 12.00), vehicle ok
+zone ok
+trade ok
+onPlayerLeave ok
+leaveRoom ok
+NET CLIENT TESTS PASSED

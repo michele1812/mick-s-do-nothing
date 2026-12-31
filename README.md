@@ -202,6 +202,120 @@ Giri libero per strada, parco e cortile senza obblighi né fine partita: l'obiet
 - I comandi sono sempre visibili in basso (su touch sono anche pulsanti: `E Azione`, `R Rolla`, `F Pugno`, `G Fuma canna`, `C Sigaretta`). L'HUD mostra portafoglio, vita, attenzione della polizia, canne pronte, erba e sigarette.
 - L'Open World sblocca i traguardi «Roller provetto», «Rissa in strada», «Fumo in libertà» (prima canna fumata), «Spesa veloce» (primo acquisto allo shop) e «Seminati» (semina la polizia dopo un inseguimento).
 
+## Multiplayer (3D Open World)
+
+Il multiplayer è solo per il **3D Open World**: stanza da 2 a 8 giocatori, sincronizzazione di posizione, zona (strada, scuola, casa) e veicolo.
+
+> In breve: **uno** crea la stanza e manda il codice, l'**altro** scrive nome e codice. Tutti aprono lo stesso link: nessun indirizzo da configurare.
+
+### Prima di tutto: serve un server acceso
+
+Il gioco è una pagina web, ma le stanze le tiene un piccolo server Node (`server/index.js`). Senza server acceso la lobby dice «Non connesso» e non si crea niente.
+
+**Se il server gira sul tuo PC (stessa Wi-Fi, la strada più semplice):**
+
+1. Apri la cartella del gioco in Esplora file (`C:\Users\miche\Desktop\game nathan - Copia`).
+2. Clicca nella barra dell'indirizzo in alto, scrivi `cmd` e premi Invio: si apre il terminale già in quella cartella.
+3. Scrivi questi comandi uno alla volta, premendo Invio dopo ognuno:
+
+   ```bash
+   cd server
+   npm install
+   npm start
+   ```
+
+   - `npm install` scarica la libreria `ws` (solo la prima volta; se la cartella `server/node_modules` c'è già puoi saltarlo).
+   - `npm start` accende il server: compare una riga tipo `Server WebSocket in ascolto su :3000`.
+4. **Lascia quella finestra aperta** mentre giocate: se la chiudi, le stanze spariscono.
+5. Se `npm` non viene riconosciuto, installa Node.js da <https://nodejs.org> (versione LTS) e riapri il terminale.
+
+**Se il server è online** (Render, Railway, Fly.io, Glitch…) non devi accendere niente: ti basta l'indirizzo `wss://...` che ti ha dato l'hosting.
+
+### Passo per passo: giocare in due
+
+**Chi apre per primo**
+
+1. Apre il link del gioco (quello di GitHub Pages, sempre lo stesso) e preme **🌐 Multiplayer**.
+2. Scrive il proprio nome e preme **Non hai un codice? Creane uno**.
+3. Compare un codice di 5 caratteri, per esempio `K7Q2M`, e l'elenco dei giocatori con sé dentro.
+4. Manda **solo il codice** all'amico.
+5. Quando l'amico è nell'elenco, preme **Avvia 3D Open World**.
+
+**Chi entra dopo**
+
+1. Apre lo stesso link, **🌐 Multiplayer**.
+2. Scrive il proprio nome e il codice ricevuto, poi **Entra nella stanza**.
+3. Compare l'elenco dei giocatori: è nella stanza.
+4. Preme **Avvia 3D Open World** (o aspetta che lo prema l'amico): il mondo parte e si vedono.
+
+Nient'altro: nessun indirizzo, nessuna porta, nessun `?ws=` da scrivere. Il collegamento al server parte da solo quando si apre la lobby.
+
+### Mettere il server online (Render, gratis)
+
+Serve perché il link di GitHub Pages (`https://`) possa collegarsi: da una pagina cifrata il browser accetta solo un server `wss://`.
+
+1. Carica il progetto su GitHub (la cartella `server/` deve essere nel repository).
+2. Vai su <https://dashboard.render.com> → **New +** → **Blueprint** → scegli il repository.
+   Render legge il file `render.yaml` che è già nel progetto e crea il servizio `spaccio-server`
+   (cartella `server`, `npm install`, `npm start`, controllo di salute su `/health`).
+   Se preferisci farlo a mano: **New + → Web Service**, *Root Directory* `server`,
+   *Build Command* `npm install`, *Start Command* `npm start`.
+3. Quando il servizio è **Live**, copia l'indirizzo mostrato in alto, per esempio
+   `https://spaccio-server.onrender.com`.
+4. Aprilo in `net.js`, riga 14, cambiando `https://` in `wss://`:
+
+   ```js
+   const PUBLIC_WS = 'wss://spaccio-server.onrender.com';
+   ```
+
+5. Ricarica `net.js` su GitHub Pages. Da questo momento il link del gioco è unico e chiunque
+   scrive solo nome e codice.
+
+**Piano free di Render:** il servizio si addormenta dopo 15 minuti senza traffico e riparte
+alla prima richiesta (circa 30-50 secondi di attesa la prima volta). Per non farlo aspettare
+agli amici, apri il link del gioco un minuto prima di giocare.
+
+Per controllare che il server sia sveglio: apri `https://spaccio-server.onrender.com/health`
+nel browser, deve rispondere `{"ok":true,...}`.
+
+### Il link è sempre lo stesso
+
+Il link del gioco è uno solo, quello di GitHub Pages, e lo apri sempre uguale: **chi gioca non tocca indirizzi, porte o `?ws=`**. Deve solo scrivere nome e codice.
+
+Perché il link sappia a quale server collegarsi, l'indirizzo si imposta **una volta sola** da te, in `net.js` (riga 14):
+
+```js
+const PUBLIC_WS = 'wss://tuo-server.onrender.com';
+```
+
+- `PUBLIC_WS` compilato → tutti quelli che aprono il link di Pages si collegano a quel server.
+- `PUBLIC_WS` vuoto (com'è adesso) → se il gioco è aperto da `https://` prova `wss://<stesso-dominio>:3000`; se è aperto in locale (`index.html`, `http://localhost:8000`) prova `ws://localhost:3000`, cioè il server acceso sul tuo PC.
+- `?ws=` esiste ancora per le prove, ma non va più detto agli amici.
+
+### Cosa si vede in partita
+
+- L'HUD in alto mostra il codice della stanza e il numero di giocatori.
+- Gli altri giocatori hanno il proprio nome sopra la testa, camminano e guidano come te; se sono in un'altra zona (scuola o casa) non li vedi finché non ci vai anche tu.
+- Uscendo dal 3D la stanza resta aperta: rientrando nel mondo ritrovi gli altri. **Esci dalla stanza** nella lobby chiude la stanza.
+
+### Se non funziona
+
+| Cosa vedi | Cosa fare |
+| --- | --- |
+| «Non connesso» nella lobby | Il server non è acceso: apri il terminale e lancia `npm start` nella cartella `server`. |
+| «Server non raggiungibile» | Il server multiplayer è spento o non configurato: accendilo (o controlla `PUBLIC_WS` in `net.js`) e riprova. |
+| «Stanza non trovata» | Codice sbagliato (5 caratteri) o stanza chiusa: chi l'ha creata ha premuto «Esci dalla stanza» o ha spento il server. |
+| Si entra ma non si vede l'altro | Siete in zone diverse (strada, scuola, casa): guardate l'HUD in alto, dice il codice stanza; tornate entrambi fuori, sulla strada. |
+| L'amico non riesce ad aprire il link di Pages | La pagina è `https` e il server è `ws://`: usate `http://` o il file `index.html`, oppure mettete il server online con `wss://`. |
+
+### Test automatico
+
+```bash
+node _net_smoke.js
+```
+
+Avvia da solo un server di prova sulla porta 3996, crea una stanza, fa entrare un secondo giocatore e verifica snapshot, interpolazione, zone, scambio e uscita. In `_net_smoke.log` deve comparire `NET CLIENT TESTS PASSED`.
+
 ## File
 
 - `index.html` — struttura della pagina, HUD, schermate delle due modalità e comandi touch.
@@ -209,5 +323,9 @@ Giri libero per strada, parco e cortile senza obblighi né fine partita: l'obiet
 - `meta.js` — 19 traguardi, record, difficoltà, nome del protagonista, armadio di casa e impostazioni (visuale in prima persona) salvati in `localStorage`.
 - `game.js` — modalità 2D: mappa, personaggi, professori, obiettivi, campanella, logica di gioco, audio sintetizzato.
 - `mode3d.js` — modalità 3D: scena Three.js, personaggi, cutscene dell'acquisto, vendite, Open World (passanti, rolling, pugni, fumo, Shop 24H, polizia), casa (esterno e interno: letto, armadio, frigo), scuola (interno grande: 5 aule con professori e alunni, 2 bagni, corridoio con armadietti), zaino a 5 slot con oggetti da posare a terra, visuale in prima persona, telecamera e HUD.
+- `net.js` — client di rete del multiplayer (connessione WebSocket, stanze, snapshot interpolati).
+- `server/index.js` — server WebSocket a stanze del multiplayer (`npm start` nella cartella `server/`).
+- `render.yaml` — configurazione per mettere il server online su Render in un clic.
+- `_net_smoke.js` — test automatico del multiplayer da riga di comando.
 - `vendor/three.min.js` — Three.js r149 (UMD) incluso localmente.
 - `FOTO PROTAGONISTA/FOTO PROTAGONISTA.jpg` — foto di riferimento per il look di Pino.

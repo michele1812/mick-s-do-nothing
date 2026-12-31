@@ -6,6 +6,46 @@
   <meta name="theme-color" content="#10161f">
   <title>Spaccio in Intervallo — Il gioco di Pino</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* ---------- MULTIPLAYER OPEN WORLD: LOBBY E HUD STANZA ---------- */
+    #mpLobby { position: fixed; inset: 0; z-index: 9500; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(7, 11, 17, .78); backdrop-filter: blur(6px); }
+    #mpLobby.hidden { display: none !important; }
+    .mp-card { width: min(460px, 96vw); max-height: 94vh; overflow: auto; background: linear-gradient(180deg, #1b2635, #121a25); color: #eef3fa; border: 1px solid rgba(255, 255, 255, .14); border-radius: 18px; padding: 20px 20px 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); font-family: inherit; }
+    .mp-kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #7fd3ff; font-weight: 700; }
+    .mp-card h2 { margin: 4px 0 6px; font-size: 24px; line-height: 1.1; }
+    .mp-lead { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: #b9c6d8; }
+    .mp-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .mp-field span { font-size: 12px; font-weight: 700; color: #cfdcec; }
+    .mp-field input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .18); background: #0e151f; color: #fff; font: inherit; font-size: 15px; outline: none; }
+    .mp-field input:focus { border-color: #7fd3ff; }
+    #mpCodeInput { text-transform: uppercase; letter-spacing: .18em; font-weight: 700; }
+    .mp-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .mp-row > * { flex: 1 1 140px; }
+    .mp-btn { padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .18); background: #25344a; color: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+    .mp-btn:hover { background: #2f4260; }
+    .mp-btn:disabled { opacity: .55; cursor: default; }
+    .mp-btn.primary { background: linear-gradient(180deg, #35b6ff, #1b8bd6); border-color: transparent; color: #04121f; }
+    .mp-btn.primary:hover { background: linear-gradient(180deg, #56c5ff, #2599e6); }
+    .mp-btn.ghost { background: transparent; }
+    .mp-status { margin: 12px 0 0; padding: 9px 11px; border-radius: 10px; background: rgba(255, 255, 255, .06); font-size: 13px; color: #cfdcec; min-height: 18px; }
+    .mp-status.err { background: rgba(255, 92, 76, .16); color: #ffb5ab; }
+    .mp-status.ok { background: rgba(66, 214, 143, .14); color: #9cf0c6; }
+    .mp-room { margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(127, 211, 255, .08); border: 1px solid rgba(127, 211, 255, .28); }
+    .mp-room.hidden { display: none !important; }
+    .mp-room-code { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: #b9c6d8; }
+    .mp-room-code strong { font-size: 22px; letter-spacing: .2em; color: #7fd3ff; }
+    .mp-room-list { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; color: #dbe6f3; }
+    .mp-room-list li { padding: 3px 0; }
+    .mp-room-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .mp-room-actions .mp-btn { flex: 1 1 140px; }
+    .mp-hud { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(12, 19, 28, .82); border: 1px solid rgba(127, 211, 255, .45); color: #eaf4ff; font-size: clamp(11px, 1.15cqw, 14px); font-weight: 700; letter-spacing: .04em; pointer-events: none; }
+    .mp-hud.hidden { display: none !important; }
+    .mp-hud .mp-dot { width: 8px; height: 8px; border-radius: 50%; background: #42d68f; box-shadow: 0 0 8px #42d68f; }
+    .tag3d.mp { padding: 5px 11px 5px 8px; background: rgba(12, 19, 28, .9); color: #fff; }
+    .tag3d.mp .tag-badge { background: #7fd3ff; color: #04121f; }
+    .tag3d.mp .tag-name { color: #fff; }
+    .tag3d.mp .tag-dealer-text small { color: #9fc0e0; }
+  </style>
 </head>
 <body>
   <main class="game-shell" id="gameShell">
@@ -143,6 +183,11 @@
         </div>
 
         <div id="phase3d" class="phase-banner"><span class="phase-dot" aria-hidden="true"></span><span id="phase3dText">Fase 1 · Compra</span></div>
+
+        <div id="mpHud" class="mp-hud hidden" aria-live="polite" aria-label="Stanza multiplayer attiva">
+          <span class="mp-dot" aria-hidden="true"></span>
+          <span id="mpHudText">Stanza</span>
+        </div>
 
         <footer class="hud-bottom three-bottom">
           <div id="zone3dChip" class="hud-card zone-chip danger">
@@ -439,6 +484,9 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6M4 9h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
               3D · Open World <span class="btn-sub">Roll, pugni, shop, polizia</span>
             </button>
+            <button id="startMpBtn" class="btn btn-ghost" type="button">
+              🌐 Multiplayer <span class="btn-sub">Open World · 2–8 stanze</span>
+            </button>
           </div>
           <p class="start-modes-note">In 3D: <strong>Storia</strong> = compra da Omar e rivendi (€100 per la gita). <strong>Open World</strong> = gira la città, compra erba, rolla le canne (R), vendile ai passanti o nei bagni della scuola (E), mena pugni (F), fuma canne (G) o sigarette (C) o sigarette elettroniche (Q, 10 tiri, €10 dallo Shop 24H), compra un'auto all'Autosalone e guidala nell'area est con rotatoria e viale, e scappa dalla polizia. All'ElettroPiù (lato sud, a ovest) compri uno smartphone da €100 con Fotocamera, Galleria, Note, Mappe e Musica: aprilo dallo zaino con Q. In fondo all'angolo sud-ovest c'è il <strong>tizio losco</strong>: vende pistola, revolver, fucile compatto e i colpi (solo lui). Scegli l'arma con 1-5, spara con Q o LMB, ricarica con R. Lo slot 1 è sempre il tool bloccato <strong>Corpo a corpo / Trasporto</strong>: con lo slot 1 attivo <kbd>LMB</kbd> = pugno, <kbd>Q</kbd> = calcio sinistro, <kbd>R</kbd> = colpo destro, <kbd>G</kbd> = raccogli/trasporta/rilascia i corpi svenuti (timer 15s). L'<strong>Open World</strong> salva da solo i progressi nel browser: dal menu Pausa puoi <strong>Salva ora</strong>, <strong>Esporta backup (.json)</strong>, <strong>Importa backup (.json)</strong> o fare <strong>Nuova partita / Reset dati</strong>.</p>
 
@@ -589,12 +637,269 @@
 
   <div class="rotate-note" aria-hidden="true">Ruota il telefono in orizzontale per giocare meglio.</div>
 
+  <!-- LOBBY MULTIPLAYER — 3D Open World (2–8 giocatori) -->
+  <section id="mpLobby" class="hidden" role="dialog" aria-modal="true" aria-label="Lobby multiplayer 3D Open World">
+    <div class="mp-card">
+      <div class="mp-kicker">Multiplayer · solo 3D Open World</div>
+      <h2>Gioca in stanza</h2>
+      <p class="mp-lead">Metti il tuo nome e il codice della stanza. Se non hai un codice, creane uno: lo mandi all'amico e lui lo scrive qui. Fino a 8 giocatori. Gli altri li vedi nella tua stessa zona: strada, scuola o casa.</p>
+
+      <label class="mp-field" for="mpName">
+        <span>Il tuo nome</span>
+        <input id="mpName" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Pino" aria-label="Il tuo nome">
+      </label>
+
+      <label class="mp-field" for="mpCodeInput">
+        <span>Codice stanza</span>
+        <input id="mpCodeInput" type="text" maxlength="6" autocomplete="off" spellcheck="false" placeholder="ABCDE" aria-label="Codice stanza">
+      </label>
+
+      <div class="mp-row">
+        <button id="mpJoinBtn" class="mp-btn primary" type="button">Entra nella stanza</button>
+      </div>
+      <div class="mp-row" style="margin-top: 8px;">
+        <button id="mpCreateBtn" class="mp-btn" type="button">Non hai un codice? Creane uno</button>
+      </div>
+
+      <p id="mpStatus" class="mp-status" aria-live="polite">Pronto. Metti il nome, scrivi il codice dell'amico e premi «Entra nella stanza».</p>
+
+      <div id="mpRoom" class="mp-room hidden" aria-live="polite">
+        <div class="mp-room-code"><span>Stanza attiva</span><strong id="mpRoomCode">-----</strong></div>
+        <ul id="mpRoomList" class="mp-room-list"></ul>
+        <div class="mp-room-actions">
+          <button id="mpStartBtn" class="mp-btn primary" type="button">Avvia 3D Open World</button>
+          <button id="mpLeaveBtn" class="mp-btn ghost" type="button">Esci dalla stanza</button>
+        </div>
+      </div>
+
+      <div class="mp-room-actions">
+        <button id="mpCloseBtn" class="mp-btn ghost" type="button">Chiudi</button>
+      </div>
+    </div>
+  </section>
+
   <script src="vendor/three.min.js"></script>
   <script>
     if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>');
   </script>
   <script src="meta.js"></script>
   <script src="game.js"></script>
+  <script src="net.js"></script>
   <script src="mode3d.js"></script>
+  <script>
+    /* ---------- LOBBY MULTIPLAYER (usa finestra.Net) ---------- */
+    (function () {
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const lobby = $('mpLobby'), openBtn = $('startMpBtn');
+      const nameInput = $('mpName'), codeInput = $('mpCodeInput');
+      const createBtn = $('mpCreateBtn'), joinBtn = $('mpJoinBtn');
+      const statusEl = $('mpStatus'), roomBox = $('mpRoom'), roomCodeEl = $('mpRoomCode'), roomListEl = $('mpRoomList');
+      const startBtn = $('mpStartBtn'), leaveBtn = $('mpLeaveBtn'), closeBtn = $('mpCloseBtn');
+      if (!lobby || !window.Net) return;
+
+      let busy = false;
+      let lastStatus = null;
+
+      function setStatus(text, kind) {
+        statusEl.textContent = text;
+        statusEl.classList.toggle('err', kind === 'err');
+        statusEl.classList.toggle('ok', kind === 'ok');
+      }
+
+      function defaultName() {
+        try {
+          if (window.GameMeta && window.GameMeta.getName) {
+            const n = window.GameMeta.getName();
+            if (n) return n;
+          }
+        } catch (e) { /* ignora */ }
+        return 'Pino';
+      }
+
+      function syncUi() {
+        const st = window.Net.getStatus();
+        lastStatus = st;
+        roomBox.classList.toggle('hidden', !st.inRoom);
+        if (st.inRoom) {
+          roomCodeEl.textContent = st.code || '-----';
+          const others = window.Net.getPlayers();
+          let html = '<li>👤 ' + escapeHtml(st.name || 'Tu') + ' (tu)</li>';
+          for (let i = 0; i < others.length; i++) html += '<li>👤 ' + escapeHtml(others[i].name) + '</li>';
+          roomListEl.innerHTML = html;
+        }
+        createBtn.disabled = busy;
+        joinBtn.disabled = busy;
+        startBtn.disabled = busy;
+        if (busy) return;
+        if (st.inRoom) {
+          setStatus('Sei nella stanza ' + st.code + ' · ' + window.Net.getPlayers().length + ' altri giocatori. Premi «Avvia 3D Open World».', 'ok');
+        } else if (st.connecting) {
+          setStatus('Collegamento al gioco in corso…', '');
+        } else if (st.connected) {
+          setStatus('Pronto. Metti il nome, scrivi il codice dell\'amico e premi «Entra nella stanza».', 'ok');
+        } else if (st.error) {
+          setStatus('Server non raggiungibile. Controlla che il server multiplayer sia acceso e riprova.', 'err');
+        } else {
+          setStatus('Pronto. Metti il nome, scrivi il codice dell\'amico e premi «Entra nella stanza».', '');
+        }
+      }
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+      }
+
+      function playerName() {
+        const n = String(nameInput.value || '').trim().slice(0, 16);
+        if (n) { try { localStorage.setItem('spaccio_mp_name', n); } catch (e) {} return n; }
+        return defaultName();
+      }
+
+      function refreshRemoteListSoon() {
+        // aggiorna l'elenco giocatori quando arrivano nuovi snapshot
+        setTimeout(() => { if (!lobby.classList.contains('hidden')) syncUi(); }, 80);
+      }
+
+      function openLobby() {
+        if (!nameInput.value) {
+          let saved = '';
+          try { saved = localStorage.getItem('spaccio_mp_name') || ''; } catch (e) {}
+          nameInput.value = saved || defaultName();
+        }
+        lobby.classList.remove('hidden');
+        syncUi();
+        // Se il server non è ancora collegato, si collega da solo: chi gioca
+        // non deve premere né scrivere indirizzi.
+        try {
+          const st = window.Net.getStatus();
+          if (!st.connected && !st.connecting) window.Net.connect();
+        } catch (e) { /* ignora */ }
+        nameInput.focus();
+      }
+
+      function closeLobby() {
+        lobby.classList.add('hidden');
+      }
+
+      if (openBtn) openBtn.addEventListener('click', (e) => { e.preventDefault(); openLobby(); });
+      closeBtn.addEventListener('click', closeLobby);
+      lobby.addEventListener('click', (e) => { if (e.target === lobby) closeLobby(); });
+      document.addEventListener('keydown', (e) => {
+        if (lobby.classList.contains('hidden')) return;
+        if (e.key === 'Escape') { e.preventDefault(); closeLobby(); }
+      }, true);
+
+      createBtn.addEventListener('click', () => {
+        if (busy) return;
+        busy = true; syncUi(); setStatus('Creo la stanza…', '');
+        window.Net.createRoom(playerName())
+          .then((res) => {
+            busy = false; syncUi();
+            setStatus('Stanza ' + res.code + ' creata. Manda questo codice all\'amico: lui lo scrive qui e preme «Entra nella stanza». Poi premi «Avvia 3D Open World».', 'ok');
+          })
+          .catch(() => { busy = false; syncUi(); setStatus('Server non raggiungibile: non riesco a creare la stanza. Controlla che il server multiplayer sia acceso e riprova.', 'err'); });
+      });
+
+      joinBtn.addEventListener('click', () => {
+        if (busy) return;
+        const code = String(codeInput.value || '').trim().toUpperCase();
+        if (code.length < 4 || code.length > 6) { setStatus('Il codice della stanza ha 4-6 caratteri (es. K7Q2M).', 'err'); return; }
+        busy = true; syncUi(); setStatus('Entro nella stanza ' + code + '…', '');
+        window.Net.joinRoom(code, playerName())
+          .then((res) => { busy = false; syncUi(); setStatus('Sei nella stanza ' + res.code + '. Premi «Avvia 3D Open World».', 'ok'); })
+          .catch(() => { busy = false; syncUi(); setStatus('Nessuna stanza con il codice ' + code + '. Controlla il codice o chiedi all\'amico di crearla di nuovo.', 'err'); });
+      });
+
+      leaveBtn.addEventListener('click', () => {
+        window.Net.leaveRoom().then(() => { syncUi(); setStatus('Uscito dalla stanza. Il single-player resta invariato.', ''); });
+      });
+
+      startBtn.addEventListener('click', () => {
+        goMpWorld();
+      });
+
+      codeInput.addEventListener('input', () => {
+        codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      });
+
+      window.Net.onStatus(syncUi);
+      window.Net.onPlayerJoin(refreshRemoteListSoon);
+      window.Net.onPlayerLeave(refreshRemoteListSoon);
+      window.Net.onSnapshot(() => { if (!lobby.classList.contains('hidden')) refreshRemoteListSoon(); });
+
+      /* Se si è già dentro il mondo 3D e si entra in una stanza,
+         il motore deve agganciare subito i nuovi giocatori. */
+      function refreshNet3D() {
+        const p3 = window.__pino3d;
+        if (p3 && p3.refreshNet) { try { p3.refreshNet(); } catch (e) {} }
+      }
+      window.addEventListener('mp-started', refreshNet3D);
+
+      /* ---------- MODALITÀ MULTIPLAYER ----------
+         Il multiplayer è un'interruttore: si accende dalla lobby o dal
+         pulsante "3D · Open World" e resta acceso finché non si torna
+         al 2D o alla Storia. I listener originali dei pulsanti vengono
+         lasciati intatti: qui si aggiunge solo il passaggio che avvia
+         il mondo 3D quando l'interruttore è acceso. */
+      function setMpMode(on) {
+        const flag = !!on;
+        window.MP_ACTIVE = flag;
+        document.documentElement.classList.toggle('mp-active', flag);
+        window.dispatchEvent(new CustomEvent('mp-mode', { detail: { active: flag } }));
+        return flag;
+      }
+
+      function goMpWorld() {
+        setMpMode(true);
+        closeLobby();
+        const p3 = window.__pino3d;
+        if (p3 && p3.available && typeof p3.startOpen === 'function') {
+          p3.startOpen();
+        }
+      }
+
+      window.MP_goWorld = goMpWorld;
+      window.MP_setMode = setMpMode;
+      window.MP_stopMode = function () { if (window.MP_ACTIVE) setMpMode(false); };
+
+      /* Eventi in cattura: agiscono prima dei listener di game.js/mode3d.js.
+         - Open World e Multiplayer accendono l'interruttore;
+         - 2D e Storia lo spengono;
+         - quando l'interruttore è acceso, il pulsante Open World del menu
+           (che mode3d.js avrebbe avviato in single-player) viene rimandato
+           al mondo multiplayer. */
+      document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        const id = btn ? btn.id : '';
+        if (id === 'start3dOpenBtn' || id === 'startMpBtn') {
+          setMpMode(true);
+        } else if (id === 'startBtn' || id === 'start3dBtn') {
+          if (window.MP_ACTIVE) setMpMode(false);
+        } else if (id === 'mpStartBtn') {
+          setMpMode(true);
+        }
+      }, true);
+
+      document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (btn && btn.id === 'start3dOpenBtn' && window.MP_ACTIVE) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          goMpWorld();
+        }
+      });
+
+      window.addEventListener('mp-mode', (e) => {
+        const on = !!(e && e.detail && e.detail.active);
+        if (!on) return;
+        // se il 3D è già attivo (es. si è entrati in stanza mentre si giocava
+        // in single-player) il motore 3D deve solo riagganciare la stanza
+        const p3 = window.__pino3d;
+        if (p3 && p3.isActive && p3.isActive() && window.Net && window.Net.inRoom && window.Net.inRoom()) {
+          try { window.dispatchEvent(new CustomEvent('mp-started')); } catch (err) {}
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

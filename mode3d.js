@@ -224,6 +224,15 @@
   let shadyNpc = null, shadyTag = null, shotFx = null;
   let radarStatic = null, radarNextT = 0;
   let saveDirtyT = 0, savePending = false, nextPeriodicSaveT = 0, lastSaveMs = 0, resetArmT = 0;
+  /* ---------- MULTIPLAYER (solo Open World) ---------- */
+  const netRemotes = new Map();
+  let netSendT = 0;
+  const netHudEl = $('mpHud'), netHudTextEl = $('mpHudText');
+  // Lobby: quando è aperta il gioco 3D non deve partire in sottofondo.
+  const netLobbyEl = $('mpLobby');
+  function netLobbyOpen3D() {
+    return !!(netLobbyEl && !netLobbyEl.classList.contains('hidden'));
+  }
 
   /* ---------- UTILI ---------- */
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -6832,6 +6841,7 @@
     removeCar3D();
     S.driving = false; S.autoOpen = false; S.carShake = 0;
     if (autoModal) autoModal.classList.add('hidden');
+    netClearRemotes3D();
 
     pino.x = PLAYER_START.x; pino.z = PLAYER_START.z; pino.yaw = Math.PI;
     pino.root.position.set(pino.x, pino.baseY, pino.z);
@@ -6899,6 +6909,7 @@
 
   function start3D(mode, opts) {
     if (!S.available || !renderer) return;
+    if (netLobbyOpen3D()) return; // la lobby multiplayer decide lei quando partire
     if (window.closeActionBar) window.closeActionBar({ relock: false });
     S.mode = mode === 'open' ? 'open' : 'story';
     document.body.classList.toggle('mode3d-open', S.mode === 'open');
@@ -6922,10 +6933,16 @@
     refreshSaveStateUi3D();
     if (window.sfx) window.sfx('click');
     if (window.syncTouch) window.syncTouch();
+    if (S.mode === 'open') netRefresh3D();
   }
 
   function deactivate3D() {
     if (S.active && S.mode === 'open') saveExit3D();
+    // Uscendo dal 3D la stanza resta aperta (si può rientrare dal menu);
+    // si chiude solo quando si esce davvero o si cambia gioco.
+    netClearRemotes3D();
+    netSendT = 0;
+    netUpdateHud3D();
     if (window.closeActionBar) window.closeActionBar({ relock: false });
     document.body.classList.remove('mode3d-open');
     S.active = false; S.state = 'idle';
@@ -7215,6 +7232,203 @@
     }
   }
 
+  /* ============================================================
+     MULTIPLAYER OPEN WORLD — stanze 2-8 giocatori (client Net)
+     Attivo SOLO quando S.mode === 'open' e si è in una stanza.
+     Nessun effetto su modalità 2D né su 3D Storia.
+     ============================================================ */
+  function netZone3D() {
+    return S.inSchool ? 'school' : (S.inHome ? 'house' : 'exterior');
+  }
+
+  function netInRoom3D() {
+    return !!(window.Net && window.Net.inRoom && window.Net.inRoom());
+  }
+
+  function netHashId(id) {
+    const s = String(id || '');
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return Math.abs(h);
+  }
+
+  function removeRemote3D(id) {
+    const r = netRemotes.get(id);
+    if (!r) return;
+    if (r.root) { scene.remove(r.root); disposePerson3D(r.root); }
+    if (r.carRoot) { scene.remove(r.carRoot); disposePerson3D(r.carRoot); }
+    if (r.tagEl && r.tagEl.parentNode) r.tagEl.parentNode.removeChild(r.tagEl);
+    netRemotes.delete(id);
+  }
+
+  function netClearRemotes3D() {
+    for (const id of Array.from(netRemotes.keys())) removeRemote3D(id);
+  }
+
+  function createRemote3D(p) {
+    const h = netHashId(p.id);
+    const hoodie = HOODIES3[h % HOODIES3.length];
+    const person = createPerson({
+      skin: SKINS3[h % SKINS3.length], shirt: hoodie.main, shirtDark: hoodie.dark, sleeve: 'long',
+      pants: ['#27324a', '#2c2f3a', '#3b3346', '#263b3a'][h % 4],
+      shoes: ['#e9e5dc', '#d8d4cc', '#2a2d33', '#c8c2b8'][h % 4], sole: '#cfc9bd',
+      hair: HAIRS3[(h >> 3) % HAIRS3.length], style: ['short', 'long', 'cap', 'bun'][(h >> 5) % 4],
+      capColor: CAPS3[h % CAPS3.length], hood: false, backpack: false, scale: 0.95
+    });
+    scene.add(person.root);
+
+    const tagEl = document.createElement('div');
+    tagEl.className = 'tag3d mp is-hidden';
+    const badge = document.createElement('span'); badge.className = 'tag-badge'; badge.textContent = '👤';
+    const txt = document.createElement('span'); txt.className = 'tag-dealer-text';
+    const nameEl = document.createElement('span'); nameEl.className = 'tag-name'; nameEl.textContent = String(p.name || 'Giocatore');
+    const sub = document.createElement('small'); sub.textContent = 'giocatore';
+    txt.appendChild(nameEl); txt.appendChild(sub);
+    tagEl.appendChild(badge); tagEl.appendChild(txt);
+    tagsEl.appendChild(tagEl);
+
+    const r = {
+      id: p.id, person: person, root: person.root, nameEl: nameEl, tagEl: tagEl,
+      carRoot: null, carModel: null, lastX: Number(p.x) || 0, lastZ: Number(p.z) || 0,
+      zone: p.zone || 'exterior', vehicle: p.vehicle || null, x: Number(p.x) || 0, z: Number(p.z) || 0,
+      rotY: Number(p.rotY) || 0, name: String(p.name || 'Giocatore'), moving: false
+    };
+    netRemotes.set(p.id, r);
+    return r;
+  }
+
+  /* ---------- HUD DELLA STANZA ---------- */
+  function netUpdateHud3D() {
+    if (!netHudEl) return;
+    const show = !!(S.active && S.mode === 'open' && netInRoom3D());
+    netHudEl.classList.toggle('hidden', !show);
+    if (show && netHudTextEl && window.Net) {
+      const code = window.Net.roomCode || '-----';
+      const others = window.Net.getPlayers().length;
+      const total = others + 1;
+      const txt = 'Stanza ' + code + ' · ' + total + (total === 1 ? ' giocatore' : ' giocatori');
+      if (netHudTextEl.textContent !== txt) netHudTextEl.textContent = txt;
+    }
+  }
+
+  /* ---------- USCITA DALLA STANZA ---------- */
+  function netLeaveAndCleanup3D() {
+    netClearRemotes3D();
+    if (window.Net && window.Net.inRoom && window.Net.inRoom()) {
+      try { window.Net.leaveRoom(); } catch (e) { /* ignora */ }
+    }
+    netSendT = 0;
+    netUpdateHud3D();
+  }
+
+  /* ---------- SINCRONIZZAZIONE CON LA STANZA ---------- */
+  function netStatePayload() {
+    if (!pino) return null;
+    const st = { x: pino.x, y: pino.baseY, z: pino.z, rotY: pino.yaw, zone: netZone3D(), vehicle: null };
+    if (S.driving && S.car && S.car.def) {
+      st.x = S.car.x; st.z = S.car.z; st.rotY = S.car.yaw;
+      st.vehicle = { id: S.car.def.id, model: S.car.def.id };
+    }
+    return st;
+  }
+
+  function updateNet3D(dt) {
+    netUpdateHud3D();
+    // Solo modalità 3D Open World e sola stanza attiva
+    if (!S.active || S.mode !== 'open') {
+      if (netRemotes.size) netClearRemotes3D();
+      return;
+    }
+    if (!netInRoom3D() || !window.Net || !window.Net.getPlayers) {
+      if (netRemotes.size) netClearRemotes3D();
+      return;
+    }
+
+    // Invio stato a ~20 Hz
+    netSendT -= dt;
+    if (netSendT <= 0) {
+      netSendT = 0.05;
+      const st = netStatePayload();
+      if (st) { try { window.Net.sendState(st); } catch (e) { /* ignora */ } }
+    }
+
+    const myZone = netZone3D();
+    const myId = window.Net.playerId;
+    const list = window.Net.getPlayers() || [];
+    const seen = {};
+    const showTags = S.state === 'play' || S.state === 'sale' || S.state === 'cutscene';
+
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (!p || !p.id || p.id === myId) continue;
+      seen[p.id] = true;
+      let r = netRemotes.get(p.id);
+      if (!r) r = createRemote3D(p);
+      const nm = String(p.name || 'Giocatore');
+      if (r.nameEl && r.nameEl.textContent !== nm) r.nameEl.textContent = nm;
+
+      // Mostra solo i giocatori nella stessa zona (exterior / school / house)
+      if (p.zone !== myZone) {
+        r.root.visible = false;
+        if (r.carRoot) r.carRoot.visible = false;
+        r.tagEl.classList.add('is-hidden');
+        r.moving = false;
+        r.lastX = p.x; r.lastZ = p.z;
+        continue;
+      }
+
+      const modelId = p.vehicle ? String(p.vehicle.model || p.vehicle.id || '') : '';
+      const carDef = modelId ? (carModelById(modelId) || CAR_MODELS[0]) : null;
+
+      if (carDef) {
+        // Giocatore alla guida: mesh in modalità veicolo
+        r.root.visible = false;
+        if (!r.carRoot || r.carModel !== carDef.id) {
+          if (r.carRoot) { scene.remove(r.carRoot); disposePerson3D(r.carRoot); }
+          const cm = createCar3D(carDef);
+          scene.add(cm.root);
+          r.carRoot = cm.root;
+          r.carModel = carDef.id;
+        }
+        r.carRoot.visible = true;
+        r.carRoot.position.set(p.x, 0.02, p.z);
+        r.carRoot.rotation.set(0, p.rotY, 0);
+        r.root.position.set(p.x, r.person.baseY, p.z);
+        r.root.rotation.set(0, p.rotY, 0);
+        r.moving = false;
+        r.lastX = p.x; r.lastZ = p.z;
+        positionTag(r.tagEl, p.x, 2.55, p.z, showTags && !S.inHome && !S.inSchool);
+      } else {
+        if (r.carRoot) r.carRoot.visible = false;
+        r.root.visible = true;
+        r.root.position.set(p.x, r.person.baseY, p.z);
+        r.root.rotation.set(0, p.rotY, 0);
+        const dist = Math.hypot(p.x - r.lastX, p.z - r.lastZ);
+        const moving = dist > 0.6 * dt + 0.003;
+        animatePerson(r.person, dt, moving);
+        r.moving = moving;
+        r.lastX = p.x; r.lastZ = p.z;
+        positionTag(r.tagEl, p.x, 2.06, p.z, showTags && !S.inHome && !S.inSchool);
+      }
+    }
+
+    // Rimuove i remoti non più presenti
+    for (const id of Array.from(netRemotes.keys())) {
+      if (!seen[id]) removeRemote3D(id);
+    }
+  }
+
+  // Ripristina lo stato appena entrati (o rientrati) in una stanza:
+  // svuota i remoti vecchi e manda subito la propria posizione.
+  function netRefresh3D() {
+    if (!S.active || S.mode !== 'open' || !netInRoom3D()) return;
+    netClearRemotes3D();
+    netSendT = 0;
+    const st = netStatePayload();
+    if (st) { try { window.Net.sendState(st); } catch (e) { /* ignora */ } }
+    netUpdateHud3D();
+  }
+
   function resize3D() {
     if (!renderer || !camera) return;
     const shell = modeRoot.closest('.game-shell') || modeRoot.parentElement;
@@ -7230,6 +7444,7 @@
   /* ---------- INPUT, EVENTI, LOOP ---------- */
   function onKeyDown3(e) {
     if (!S.active) return;
+    if (netLobbyOpen3D()) return; // la lobby multiplayer ha la precedenza
     if (window.isActionBarOpen && window.isActionBarOpen()) return;
     const c = e.code;
     if (c === 'KeyM') return; // gestito dal listener globale di game.js
@@ -7356,6 +7571,7 @@
     updateCamera3D(dt);
     updateFirstPersonHands(dt);
     updateTags3D();
+    updateNet3D(dt);
     const nowMs = performance.now();
     if (nowMs > radarNextT && (S.state === 'play' || S.state === 'sale' || S.state === 'paused')) {
       radarNextT = nowMs + 100;
@@ -7706,6 +7922,9 @@
       spots: SPOTS3,
       get player() { return pino; },
       get dealer() { return dealer; },
+      refreshNet: netRefresh3D,
+      netLeave: netLeaveAndCleanup3D,
+      get netPlayers() { return netRemotes.size; },
       get scene() { return scene; },
       get camera() { return camera; },
       get three() { return T; },

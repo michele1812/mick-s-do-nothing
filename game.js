@@ -3111,6 +3111,13 @@ function init() {
   requestAnimationFrame(loop);
 }
 
+// Globali usati dal motore 3D (mode3d.js): audio, tocco, uscita al menu.
+window.sfx = sfx;
+window.ensureAudio = ensureAudio;
+window.toggleMute = toggleMute;
+window.syncTouch = syncTouch;
+window.goToMenu = goToMenu;
+
 // Piccola API di debug, utile per i test automatici
 window.__pino = {
   game, startGame, pauseGame, resumeGame, goToMenu, resetGame,
