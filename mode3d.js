@@ -5391,6 +5391,7 @@
     if (!S.available || !renderer) return;
     if (window.closeActionBar) window.closeActionBar({ relock: false });
     S.mode = mode === 'open' ? 'open' : 'story';
+    document.body.classList.toggle('mode3d-open', S.mode === 'open');
     const startScreen = $('startScreen'), hud2 = $('hud'), pause2 = $('pauseScreen'), win2 = $('winScreen');
     if (startScreen) startScreen.classList.add('hidden');
     if (hud2) hud2.classList.add('hidden');
@@ -5413,6 +5414,7 @@
 
   function deactivate3D() {
     if (window.closeActionBar) window.closeActionBar({ relock: false });
+    document.body.classList.remove('mode3d-open');
     S.active = false; S.state = 'idle';
     S.cut = null; S.sale = null; S.target = null; S.pendingWin = 0;
     input.clear();
@@ -5834,6 +5836,23 @@
     const openBtnQ = $('openBtnQ'), openBtnX = $('openBtnX');
     if (openBtnQ) openBtnQ.addEventListener('click', () => actionQ3D());
     if (openBtnX) openBtnX.addEventListener('click', () => dropSlot3D());
+    const touch3dEl = $('touch3d');
+    if (touch3dEl) {
+      touch3dEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-act]');
+        if (!b || !S.active || S.state !== 'play') return;
+        e.preventDefault();
+        const act = b.dataset.act;
+        if (act === 'e') action3D();
+        else if (act === 'q') actionQ3D();
+        else if (act === 'r') actionR3D();
+        else if (act === 'f') punch3D();
+        else if (act === 'g') actionG3D();
+        else if (act === 'c') smoke3D('cig');
+        else if (act === 'x') dropSlot3D();
+        else if (act === 'h') honk3D();
+      });
+    }
     if (hotbar3d) hotbar3d.addEventListener('click', (e) => {
       const b = e.target.closest('.hslot');
       if (!b) return;
