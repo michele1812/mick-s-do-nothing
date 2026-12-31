@@ -3775,3 +3775,64 @@ kbd {
 .shady-item.bought { animation: shopBought .62s ease; }
 .shady-item.denied { animation: shopDenied .62s ease; }
 
+/* ---------- Salvataggio Open World (menu Pausa) ---------- */
+.save-tools3d {
+  margin: 0 auto clamp(12px, 1.4cqw, 18px);
+  padding: clamp(10px, 1.1cqw, 14px) clamp(12px, 1.3cqw, 16px);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .04);
+  text-align: left;
+}
+.save-tools-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+.save-tools-title {
+  font-size: clamp(11px, .95cqw, 13px);
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #ffe26b;
+}
+.save-tools-state {
+  font-size: clamp(10px, .82cqw, 11.5px);
+  font-weight: 700;
+  color: #9fb0c3;
+}
+.save-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.save-tools-row .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  white-space: nowrap;
+}
+.save-tools-row .btn.danger {
+  color: #ffb9ad;
+  border-color: rgba(255, 120, 100, .38);
+}
+.save-tools-row .btn.danger:hover { background: rgba(255, 110, 90, .16); }
+.save-tools-row .btn.danger.armed {
+  background: rgba(255, 90, 70, .24);
+  color: #ffe1db;
+  border-color: rgba(255, 120, 100, .9);
+}
+.save-tools-note {
+  margin: 8px 0 0 !important;
+  max-width: none !important;
+  font-size: clamp(10px, .84cqw, 11.5px) !important;
+  line-height: 1.45 !important;
+  color: #8fa2b6 !important;
+  text-align: left;
+}
+@media (max-width: 640px) {
+  .save-tools-row .btn { flex: 1 1 45%; }
+}
+

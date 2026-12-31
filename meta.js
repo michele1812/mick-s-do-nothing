@@ -216,6 +216,84 @@
     });
   }
 
+  /* ============================================================
+     SALVATAGGIO OPEN WORLD 3D — un solo oggetto JSON in localStorage
+     Chiave: spaccio_openworld_save_v1
+     ============================================================ */
+  const SAVE3D_KEY = 'spaccio_openworld_save_v1';
+  const SAVE3D_VERSION = 1;
+  const SAVE3D_APP = 'spaccio-in-intervallo';
+  const SAVE3D_TYPE = 'openworld-save';
+
+  function makeEnvelope3D(data) {
+    return {
+      app: SAVE3D_APP,
+      type: SAVE3D_TYPE,
+      version: SAVE3D_VERSION,
+      savedAt: Date.now(),
+      data: data
+    };
+  }
+
+  function validEnvelope3D(env) {
+    return !!(env && typeof env === 'object' && !Array.isArray(env) &&
+      env.app === SAVE3D_APP && env.type === SAVE3D_TYPE &&
+      env.version === SAVE3D_VERSION &&
+      env.data && typeof env.data === 'object' && !Array.isArray(env.data));
+  }
+
+  function save3D(data) {
+    if (!data || typeof data !== 'object') return { ok: false, savedAt: 0 };
+    try {
+      const env = makeEnvelope3D(data);
+      localStorage.setItem(SAVE3D_KEY, JSON.stringify(env));
+      return { ok: true, savedAt: env.savedAt };
+    } catch (e) {
+      return { ok: false, savedAt: 0 };
+    }
+  }
+
+  // Legge il salvataggio. Se corrotto o di una versione vecchia lo elimina e
+  // restituisce il motivo, così il gioco riparte pulito.
+  function read3D() {
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE3D_KEY); } catch (e) { return { ok: false, reason: 'unavailable' }; }
+    if (!raw) return { ok: false, reason: 'none' };
+    let env = null;
+    try { env = JSON.parse(raw); } catch (e) { env = null; }
+    if (!validEnvelope3D(env)) {
+      const oldVersion = !!(env && typeof env === 'object' && env.version !== undefined && env.version !== SAVE3D_VERSION);
+      try { localStorage.removeItem(SAVE3D_KEY); } catch (e2) { /* ignora */ }
+      return { ok: false, reason: oldVersion ? 'version' : 'corrupt' };
+    }
+    return { ok: true, savedAt: Number(env.savedAt) || 0, data: env.data };
+  }
+
+  function clear3D() {
+    try { localStorage.removeItem(SAVE3D_KEY); } catch (e) { /* ignora */ }
+  }
+
+  function export3D(data) {
+    return JSON.stringify(makeEnvelope3D(data), null, 2);
+  }
+
+  function parseImport3D(text) {
+    let env = null;
+    try { env = JSON.parse(String(text == null ? '' : text)); } catch (e) { env = null; }
+    if (!validEnvelope3D(env)) return { ok: false, reason: 'invalid' };
+    return { ok: true, savedAt: Number(env.savedAt) || 0, data: env.data };
+  }
+
+  window.GameSave3D = {
+    KEY: SAVE3D_KEY,
+    VERSION: SAVE3D_VERSION,
+    write: save3D,
+    read: read3D,
+    clear: clear3D,
+    exportText: export3D,
+    parseImport: parseImport3D
+  };
+
   window.GameMeta = {
     ACHIEVEMENTS: ACHIEVEMENTS,
     unlock: unlock,

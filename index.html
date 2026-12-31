@@ -286,6 +286,20 @@
             <span><kbd>H</kbd> barra azioni (clacson, oggetti, zaino, pausa)</span>
             <span>Slot 1 (tool bloccato): <kbd>LMB</kbd> pugno · <kbd>Q</kbd> calcio sx · <kbd>R</kbd> colpo destro · <kbd>G</kbd> trasporta corpi svenuti</span>
           </div>
+          <div id="saveTools3d" class="save-tools3d hidden" aria-label="Salvataggio Open World">
+            <div class="save-tools-head">
+              <span class="save-tools-title">💾 Salvataggio Open World</span>
+              <small id="save3dState" class="save-tools-state">Autosalvataggio ogni 10s</small>
+            </div>
+            <div class="save-tools-row">
+              <button id="saveNow3dBtn" class="btn btn-primary btn-small" type="button">Salva ora</button>
+              <button id="exportSave3dBtn" class="btn btn-ghost btn-small" type="button">Esporta backup (.json)</button>
+              <button id="importSave3dBtn" class="btn btn-ghost btn-small" type="button">Importa backup (.json)</button>
+              <button id="resetSave3dBtn" class="btn btn-ghost btn-small danger" type="button">Nuova partita / Reset dati</button>
+              <input id="importSave3dInput" class="hidden" type="file" accept=".json,application/json" aria-hidden="true" tabindex="-1">
+            </div>
+            <p class="save-tools-note">I progressi Open World si salvano da soli nel browser dopo ogni azione importante e ogni 10 secondi. Il backup .json serve per conservarli o spostarli su un altro dispositivo.</p>
+          </div>
           <div class="card-actions">
             <button id="resume3dBtn" class="btn btn-primary" type="button">Continua</button>
             <button id="restart3dBtn" class="btn btn-ghost" type="button">Ricomincia</button>
@@ -426,7 +440,7 @@
               3D · Open World <span class="btn-sub">Roll, pugni, shop, polizia</span>
             </button>
           </div>
-          <p class="start-modes-note">In 3D: <strong>Storia</strong> = compra da Omar e rivendi (€100 per la gita). <strong>Open World</strong> = gira la città, compra erba, rolla le canne (R), vendile ai passanti o nei bagni della scuola (E), mena pugni (F), fuma canne (G) o sigarette (C) o sigarette elettroniche (Q, 10 tiri, €10 dallo Shop 24H), compra un'auto all'Autosalone e guidala nell'area est con rotatoria e viale, e scappa dalla polizia. All'ElettroPiù (lato sud, a ovest) compri uno smartphone da €100 con Fotocamera, Galleria, Note, Mappe e Musica: aprilo dallo zaino con Q. In fondo all'angolo sud-ovest c'è il <strong>tizio losco</strong>: vende pistola, revolver, fucile compatto e i colpi (solo lui). Scegli l'arma con 1-5, spara con Q o LMB, ricarica con R. Lo slot 1 è sempre il tool bloccato <strong>Corpo a corpo / Trasporto</strong>: con lo slot 1 attivo <kbd>LMB</kbd> = pugno, <kbd>Q</kbd> = calcio sinistro, <kbd>R</kbd> = colpo destro, <kbd>G</kbd> = raccogli/trasporta/rilascia i corpi svenuti (timer 15s).</p>
+          <p class="start-modes-note">In 3D: <strong>Storia</strong> = compra da Omar e rivendi (€100 per la gita). <strong>Open World</strong> = gira la città, compra erba, rolla le canne (R), vendile ai passanti o nei bagni della scuola (E), mena pugni (F), fuma canne (G) o sigarette (C) o sigarette elettroniche (Q, 10 tiri, €10 dallo Shop 24H), compra un'auto all'Autosalone e guidala nell'area est con rotatoria e viale, e scappa dalla polizia. All'ElettroPiù (lato sud, a ovest) compri uno smartphone da €100 con Fotocamera, Galleria, Note, Mappe e Musica: aprilo dallo zaino con Q. In fondo all'angolo sud-ovest c'è il <strong>tizio losco</strong>: vende pistola, revolver, fucile compatto e i colpi (solo lui). Scegli l'arma con 1-5, spara con Q o LMB, ricarica con R. Lo slot 1 è sempre il tool bloccato <strong>Corpo a corpo / Trasporto</strong>: con lo slot 1 attivo <kbd>LMB</kbd> = pugno, <kbd>Q</kbd> = calcio sinistro, <kbd>R</kbd> = colpo destro, <kbd>G</kbd> = raccogli/trasporta/rilascia i corpi svenuti (timer 15s). L'<strong>Open World</strong> salva da solo i progressi nel browser: dal menu Pausa puoi <strong>Salva ora</strong>, <strong>Esporta backup (.json)</strong>, <strong>Importa backup (.json)</strong> o fare <strong>Nuova partita / Reset dati</strong>.</p>
 
           <div class="difficulty" role="group" aria-label="Difficoltà modalità 2D">
             <span class="difficulty-label">Difficoltà 2D</span>

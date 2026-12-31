@@ -463,6 +463,10 @@ function sfx(name) {
       tone(200, 0.12, { type: 'triangle', vol: 0.09, end: 70 });
       tone(90, 0.2, { type: 'sine', vol: 0.07, when: 0.02 });
       break;
+    case 'save':
+      tone(660, 0.06, { type: 'triangle', vol: 0.06 });
+      tone(880, 0.1, { type: 'triangle', vol: 0.07, when: 0.06 });
+      break;
   }
 }
 

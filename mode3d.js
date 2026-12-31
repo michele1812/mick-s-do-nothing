@@ -165,6 +165,8 @@
   const autoModal = $('autoModal'), autoBody = $('autoBody'), autoCash = $('autoCash');
   const elecModal = $('elecModal'), elecCash = $('elecCash'), elecBuyBtn = $('elecBuyPhone');
   const shadyModal = $('shadyModal'), shadyCash = $('shadyCash'), shadyBody = $('shadyBody'), ammo3d = $('ammo3d');
+  const saveTools3d = $('saveTools3d'), save3dState = $('save3dState'), saveNow3dBtn = $('saveNow3dBtn');
+  const exportSave3dBtn = $('exportSave3dBtn'), importSave3dBtn = $('importSave3dBtn'), importSave3dInput = $('importSave3dInput'), resetSave3dBtn = $('resetSave3dBtn');
   const unbox3d = $('unbox3d'), phone3d = $('phone3d'), phoneView = $('phoneView'), phoneClock = $('phoneClock'), phoneBattery = $('phoneBattery'), phoneScreen = $('phoneScreen');
   const radarCanvasEl = $('radar3dCanvas');
 
@@ -221,6 +223,7 @@
   let autoSeller = null, autoTag = null, electroTag = null;
   let shadyNpc = null, shadyTag = null, shotFx = null;
   let radarStatic = null, radarNextT = 0;
+  let saveDirtyT = 0, savePending = false, nextPeriodicSaveT = 0, lastSaveMs = 0, resetArmT = 0;
 
   /* ---------- UTILI ---------- */
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1178,6 +1181,7 @@
     if (window.sfx) window.sfx('click');
     toast3d('Sei alla guida della ' + S.car.def.name + ': W accelera, S frena/retro, A/D sterza, Spazio freno a mano, E scendi. Clacson dalla barra azioni (H).', 'info', 5200);
     updateHud3D(); S.target = computeTarget3D(); updatePrompt3D();
+    queueSave3D();
   }
 
   function forceExitCar3D() {
@@ -1211,6 +1215,7 @@
     if (window.sfx) window.sfx('click');
     toast3d('Sei sceso dall\'auto. Premi E vicino all\'auto per risalire.', 'info', 2200);
     updateZone3D(); updateHud3D(); S.target = computeTarget3D(); updatePrompt3D();
+    queueSave3D();
   }
 
   function honk3D() {
@@ -1395,6 +1400,7 @@
     float3d(AUTOSALONE.exit.x, 2.0, AUTOSALONE.exit.z, '-€' + def.price + ' · ' + def.name, '#8fd6ff');
     toast3d('Hai comprato la ' + def.name + '! È qui fuori nel parcheggio: avvicinati e premi E per salire.', 'good', 3800);
     updateHud3D(); updateZone3D(); S.target = computeTarget3D(); updatePrompt3D();
+    queueSave3D();
   }
 
   /* ---------- RADAR / MINIMAPPA 3D ---------- */
@@ -2963,6 +2969,7 @@
     updateAmmoUi();
     S.target = computeTarget3D(); updatePrompt3D();
     if (window.sfx) window.sfx('click');
+    queueSave3D();
   }
   function makeGroundProp3D(kind) {
     const g = new T.Group();
@@ -3046,6 +3053,7 @@
     updateHud3D();
     S.target = computeTarget3D(); updatePrompt3D();
     if (S.mode === 'open') refreshAllNpcTags();
+    queueSave3D();
   }
   function useSlot3D() {
     if (!S.active || S.state !== 'play' || S.pendingWin > 0) return;
@@ -3083,6 +3091,7 @@
       toast3d('Bevi un\'energetica: +' + ENERGY_HEAL + ' vita.', 'good', 2200);
       updateHud3D();
       S.target = computeTarget3D(); updatePrompt3D();
+      queueSave3D();
     }
   }
   function dropSlot3D() {
@@ -3117,6 +3126,7 @@
     toast3d('Posato a terra: ' + invLabel(it.kind, it.n) + '. Premi E vicino per riprenderlo.', 'info', 2600);
     updateHud3D();
     S.target = computeTarget3D(); updatePrompt3D();
+    queueSave3D();
   }
 
   function updateHud3D() {
@@ -4094,6 +4104,7 @@
       updateHud3D();
       S.target = computeTarget3D();
       updatePrompt3D();
+      queueSave3D();
     }
   }
 
@@ -4119,6 +4130,7 @@
     refreshAllNpcTags();
     updateHud3D();
     S.target = computeTarget3D(); updatePrompt3D();
+    queueSave3D();
   }
 
   /* ---------- OPEN WORLD: SHOP 24H ---------- */
@@ -4215,6 +4227,7 @@
     if (window.GameMeta) window.GameMeta.unlock('shop1');
     updateHud3D();
     updateShopUi();
+    queueSave3D();
   }
 
   /* ---------- OPEN WORLD: NEGOZIO DI ELETTRONICA ELETTROPIÙ ---------- */
@@ -4292,6 +4305,7 @@
     updateElecUi();
     closeElec3D();
     startUnbox3D();
+    queueSave3D();
   }
 
   /* ---------- APERTURA SCATOLA + SMARTPHONE ---------- */
@@ -4453,6 +4467,7 @@
       phoneScreen.classList.add('flash');
       setTimeout(() => { if (phoneScreen) phoneScreen.classList.remove('flash'); }, 600);
     }
+    queueSave3D();
   }
 
   function startPhoneMusic() {
@@ -4802,6 +4817,7 @@
       toast3d('Comprato: +' + d.pack + ' colpi ' + d.short + ' (€' + d.packPrice + '). Riserva ' + gs.reserve + '/' + d.reserveMax + '. Pacchetti rimasti: ' + (stock - 1) + '.', 'good', 3200);
       updateHud3D(); updateShadyUi();
       pulseShadyItem3D(item, true);
+      queueSave3D();
       return;
     }
     const d = weaponDef(item);
@@ -4829,6 +4845,7 @@
     toast3d('Comprato: ' + d.name + ' (€' + d.price + ', ' + d.mag + '+' + d.initReserve + ' colpi). Nello zaino: scegli lo slot con 1-5, spara con Q o LMB, ricarica con R. I colpi si comprano solo dal tizio losco.', 'good', 4200);
     updateHud3D(); updateShadyUi();
     pulseShadyItem3D(item, true);
+    queueSave3D();
   }
 
   /* ---------- ARMI: RICARICA, MIRA, SPARO, TRACCIANTE, ELIMINAZIONE ---------- */
@@ -4869,6 +4886,7 @@
     }
     updateHud3D();
     updateAmmoUi();
+    queueSave3D();
   }
 
   function ensureShotFx() {
@@ -4990,6 +5008,7 @@
     updateAmmoUi();
     if (best) killNpcByShot3D(best, def);
     S.target = computeTarget3D(); updatePrompt3D();
+    queueSave3D();
   }
 
   function killNpcByShot3D(c, def) {
@@ -5121,6 +5140,7 @@
     else toast3d('Tiro di e-cig: restano ' + left + '/' + ECIG_PUFFS + ' tiri.', 'good', 1600);
     updateHud3D();
     S.target = computeTarget3D(); updatePrompt3D();
+    queueSave3D();
   }
 
   function spawnVapePuff(atMouth) {
@@ -5223,6 +5243,7 @@
     updateHud3D();
     updateFxUi();
     S.target = computeTarget3D(); updatePrompt3D();
+    queueSave3D();
   }
 
   function updateFxTimers(dt) {
@@ -5529,6 +5550,7 @@
     updateHud3D(); updateZone3D();
     S.target = computeTarget3D(); updatePrompt3D();
     if (window.syncTouch) window.syncTouch();
+    queueSave3D();
   }
 
   function updateOpenPlay3D(dt) {
@@ -6021,6 +6043,7 @@
     toast3d('Sei a casa. Dormi nel letto, organizza l\'armadio o bevi un\'energetica dal frigo.', 'info', 3400);
     updateZone3D();
     updateHud3D();
+    queueSave3D();
   }
 
   function exitHome3D() {
@@ -6040,6 +6063,7 @@
     toast3d('Sei di nuovo in strada.', 'info', 2200);
     updateZone3D();
     updateHud3D();
+    queueSave3D();
   }
 
   function schoolRoomAt(x, z) {
@@ -6107,6 +6131,7 @@
     toast3d('Sei a scuola: 5 aule con professori e alunni, 2 bagni. Esci dalla porta dell\'ingresso.', 'info', 3600);
     updateZone3D();
     updateHud3D();
+    queueSave3D();
   }
 
   function exitSchool3D() {
@@ -6125,6 +6150,7 @@
     toast3d('Sei di nuovo in cortile.', 'info', 2200);
     updateZone3D();
     updateHud3D();
+    queueSave3D();
   }
 
   function sleepHome3D() {
@@ -6159,6 +6185,7 @@
       persistHomeBags();
       if (window.GameMeta && window.GameMeta.save) window.GameMeta.save();
       toast3d('Sveglio e riposato: vita al massimo, frigo rifornito, polizia calma.', 'good', 3200);
+      queueSave3D();
     }
     if (S.sleepT <= 0 && sleepFade3) sleepFade3.classList.remove('show');
   }
@@ -6188,6 +6215,7 @@
     toast3d('Bevi un\'energetica dal frigo: +50 vita. Una sola per riposo.', 'good', 2800);
     S.target = computeTarget3D(); updatePrompt3D();
     updateHud3D();
+    queueSave3D();
   }
 
   function storage3Info() {
@@ -6256,6 +6284,7 @@
     updateHud3D();
     if (open) refreshAllNpcTags();
     S.target = computeTarget3D(); updatePrompt3D();
+    queueSave3D();
   }
 
   function setFirstPerson(on) {
@@ -6268,6 +6297,378 @@
     } else if (S.active && S.state === 'play' && !S.storageOpen && !S.shopOpen) {
       toast3d('Prima persona: clicca sulla scena per guardare col mouse. WASD per muoverti, frecce ← → per girarti.', 'info', 4400);
     }
+  }
+
+  /* ---------- SALVATAGGIO OPEN WORLD (localStorage) ---------- */
+  const SAVE_PERIOD_MS = 10000;
+
+  function fmtStamp3(ms) {
+    if (!ms) return '—';
+    const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function refreshSaveStateUi3D() {
+    if (saveTools3d) saveTools3d.classList.toggle('hidden', S.mode !== 'open');
+    if (!save3dState) return;
+    let ms = lastSaveMs;
+    if (!ms && window.GameSave3D && S.active && S.mode === 'open') {
+      const r = window.GameSave3D.read();
+      if (r && r.ok) ms = r.savedAt;
+    }
+    save3dState.textContent = ms
+      ? 'Ultimo salvataggio: ' + fmtStamp3(ms) + ' · autosalvataggio ogni 10s'
+      : 'Autosalvataggio ogni 10s · nessun salvataggio ancora';
+  }
+
+  function disarmResetSave3D() {
+    if (resetArmT) { clearTimeout(resetArmT); resetArmT = 0; }
+    if (resetSave3dBtn) {
+      resetSave3dBtn.classList.remove('armed');
+      resetSave3dBtn.textContent = 'Nuova partita / Reset dati';
+    }
+  }
+
+  // Costruisce l'unico oggetto JSON con tutto lo stato Open World.
+  function saveEnvelopeData() {
+    ensureToolSlot();
+    const back = S.inHome && S.homeReturn ? S.homeReturn : (S.inSchool && S.schoolReturn ? S.schoolReturn : null);
+    const px = back ? back.x : pino.x, pz = back ? back.z : pino.z, pyaw = back ? back.yaw : pino.yaw;
+    const inv = [];
+    for (let i = 0; i < INV_SIZE; i++) {
+      const it = S.inv[i];
+      inv.push(it ? { kind: it.kind, n: Math.max(1, Math.floor(Number(it.n) || 1)) } : null);
+    }
+    const guns = {};
+    for (let i = 0; i < WEAPONS.length; i++) {
+      const d = WEAPONS[i], gs = gunState(d.id);
+      guns[d.id] = {
+        mag: clamp(Math.floor(Number(gs.mag) || 0), 0, d.mag),
+        reserve: clamp(Math.floor(Number(gs.reserve) || 0), 0, d.reserveMax)
+      };
+    }
+    const shadyStock = {};
+    for (let i = 0; i < WEAPONS.length; i++) {
+      const d = WEAPONS[i];
+      shadyStock[d.id] = clamp(Math.floor(Number(S.shadyStock[d.id]) || 0), 0, d.packStock);
+    }
+    const ground = [];
+    for (let i = 0; i < S.ground.length; i++) {
+      const g = S.ground[i];
+      if (!g || !INV_INFO[g.kind] || WEAPON_BY_KIND[g.kind] || g.kind === TOOL_KIND || g.kind === 'phone') continue;
+      ground.push({ kind: g.kind, n: Math.max(1, Math.floor(Number(g.n) || 1)), x: Math.round(g.x * 100) / 100, z: Math.round(g.z * 100) / 100 });
+    }
+    const photos = [];
+    for (let i = 0; i < S.phone.photos.length && photos.length < 24; i++) {
+      const ph = S.phone.photos[i];
+      if (!ph || typeof ph !== 'object') continue;
+      photos.push({
+        id: String(ph.id || ('p' + i)).slice(0, 40), ts: String(ph.ts || '').slice(0, 24), day: String(ph.day || '').slice(0, 24),
+        scene: String(ph.scene || ''), name: String(ph.name || '').slice(0, 40), emoji: String(ph.emoji || '').slice(0, 8), bg: String(ph.bg || '').slice(0, 240)
+      });
+    }
+    let car = null;
+    if (S.car && S.car.def) car = { id: S.car.def.id, x: Math.round(S.car.x * 100) / 100, z: Math.round(S.car.z * 100) / 100, yaw: Math.round(S.car.yaw * 1000) / 1000 };
+    else if (S.ownedCar) { const def = carModelById(S.ownedCar); if (def) car = { id: def.id, x: AUTOSALONE.exit.x, z: AUTOSALONE.exit.z, yaw: AUTOSALONE.exit.yaw }; }
+    return {
+      mode: 'open', name: heroName3(),
+      money: Math.max(0, Math.floor(Number(S.money) || 0)),
+      hp: clamp(Math.round(Number(S.hp) || 100), 1, 100),
+      wanted: clamp(Math.round(Number(S.wanted) || 0), 0, 100),
+      kills: Math.max(0, Math.floor(Number(S.kills) || 0)),
+      knockouts: Math.max(0, Math.floor(Number(S.knockouts) || 0)),
+      playTime: Math.max(0, Math.round((Number(S.time) || 0) * 10) / 10),
+      streak: Math.max(0, Math.floor(Number(S.streak) || 0)),
+      streakBest: Math.max(0, Math.floor(Number(S.streakBest) || 0)),
+      pos: { x: Math.round(px * 100) / 100, z: Math.round(pz * 100) / 100, yaw: Math.round(pyaw * 1000) / 1000, pitch: Math.round((S.fpPitch || 0) * 1000) / 1000 },
+      inHome: !!S.inHome, inSchool: !!S.inSchool, driving: !!S.driving,
+      inv: inv, invSel: clamp(Math.floor(Number(S.invSel) || 0), 0, INV_SIZE - 1),
+      guns: guns, shadyStock: shadyStock, ground: ground,
+      phone: { photos: photos, notes: String(S.phone.notes || '').slice(0, 8000), track: clamp(Math.floor(Number(S.phone.track) || 0), 0, PHONE_TRACKS.length - 1) },
+      car: car,
+      fridgeReady: !!S.fridgeReady,
+      stashBags: clamp(Math.floor(Number(S.stashBags) || 0), 0, 12)
+    };
+  }
+
+  function saveOpen3D(manual) {
+    if (!S.active || S.mode !== 'open' || S.state === 'won' || !pino) return false;
+    if (!window.GameSave3D) {
+      if (manual) toast3d('Salvataggio non disponibile su questo browser.', 'warn', 2800);
+      return false;
+    }
+    const res = window.GameSave3D.write(saveEnvelopeData());
+    if (!res || !res.ok) {
+      if (manual) toast3d('Salvataggio non riuscito: memoria del browser non disponibile.', 'warn', 3000);
+      return false;
+    }
+    lastSaveMs = res.savedAt;
+    refreshSaveStateUi3D();
+    if (manual) {
+      if (window.sfx) window.sfx('save');
+      toast3d('💾 Partita salvata · ' + fmtStamp3(res.savedAt) + '.', 'good', 2400);
+    } else {
+      toast3d('💾 Salvataggio automatico · ' + fmtStamp3(res.savedAt), 'info', 1600);
+    }
+    return true;
+  }
+
+  // Salvataggio automatico dopo un'azione importante (con breve attesa per unire più azioni).
+  function queueSave3D() {
+    if (!S.active || S.mode !== 'open' || S.state === 'won' || !pino) return;
+    savePending = true;
+    if (saveDirtyT) clearTimeout(saveDirtyT);
+    saveDirtyT = setTimeout(() => {
+      saveDirtyT = 0;
+      if (savePending) { savePending = false; saveOpen3D(false); }
+    }, 600);
+  }
+
+  // Salvataggio silenzioso prima di uscire o tornare al menu.
+  function saveExit3D() {
+    if (saveDirtyT) { clearTimeout(saveDirtyT); saveDirtyT = 0; }
+    savePending = false;
+    if (!S.active || S.mode !== 'open' || S.state === 'won' || !pino || !window.GameSave3D) return;
+    try { window.GameSave3D.write(saveEnvelopeData()); } catch (e) { /* ignora */ }
+  }
+
+  // Ripristina lo stato salvato sullo stato appena azzerato da reset3D().
+  function restoreSaveOpen3D(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    const pos = raw.pos && typeof raw.pos === 'object' ? raw.pos : null;
+    if (!pos) return false;
+    const px = Number(pos.x), pz = Number(pos.z);
+    if (!isFinite(px) || !isFinite(pz)) return false;
+    let nx = clamp(px, BOUNDS.minX, BOUNDS.maxX), nz = clamp(pz, BOUNDS.minZ, BOUNDS.maxZ);
+    if (blocked3D(nx, nz)) { nx = PLAYER_START.x; nz = PLAYER_START.z; }
+
+    S.money = clamp(Math.floor(Number(raw.money) || 0), 0, 999999);
+    S.hp = clamp(Math.round(Number(raw.hp) || 100), 1, 100); S.hurtT = 0;
+    S.wanted = clamp(Math.round(Number(raw.wanted) || 0), 0, 100);
+    S.chased = false; S.alertT = 0;
+    S.kills = Math.max(0, Math.floor(Number(raw.kills) || 0));
+    S.knockouts = Math.max(0, Math.floor(Number(raw.knockouts) || 0));
+    S.time = Math.max(0, Number(raw.playTime) || 0);
+    S.streak = Math.max(0, Math.floor(Number(raw.streak) || 0));
+    S.streakBest = Math.max(S.streak, Math.floor(Number(raw.streakBest) || 0));
+    S.streakTimer = 0;
+    S.fridgeReady = raw.fridgeReady !== false;
+
+    // Inventario: 5 slot, slot 1 sempre tool bloccato.
+    ensureToolSlot();
+    const srcInv = Array.isArray(raw.inv) ? raw.inv : [];
+    const inv = [{ kind: TOOL_KIND, n: 1, locked: true }, null, null, null, null];
+    const seen = {};
+    for (let i = 1; i < INV_SIZE; i++) {
+      const it = srcInv[i];
+      if (!it || typeof it !== 'object') continue;
+      const kind = String(it.kind || '');
+      if (kind === TOOL_KIND || kind === 'tool' || !INV_INFO[kind]) continue;
+      const cap = invCap(kind);
+      if (!cap) continue;
+      if (seen[kind] && cap === 1) continue;
+      let n = Math.floor(Number(it.n) || 0);
+      if (n < 1) continue;
+      if (n > cap) n = cap;
+      inv[i] = { kind: kind, n: n };
+      if (cap === 1) seen[kind] = true;
+    }
+    S.inv = inv;
+    S.invSel = clamp(Math.floor(Number(raw.invSel) || 0), 0, INV_SIZE - 1);
+    if (!S.inv[S.invSel]) S.invSel = 0;
+
+    // Armi e munizioni, scorte del tizio losco.
+    const rawGuns = raw.guns && typeof raw.guns === 'object' ? raw.guns : {};
+    for (let i = 0; i < WEAPONS.length; i++) {
+      const d = WEAPONS[i];
+      const owned = invCount(d.id) > 0;
+      const src = rawGuns[d.id] && typeof rawGuns[d.id] === 'object' ? rawGuns[d.id] : {};
+      S.guns[d.id] = owned
+        ? { mag: clamp(Math.floor(Number(src.mag) || 0), 0, d.mag), reserve: clamp(Math.floor(Number(src.reserve) || 0), 0, d.reserveMax) }
+        : { mag: 0, reserve: 0 };
+    }
+    const rawStock = raw.shadyStock && typeof raw.shadyStock === 'object' ? raw.shadyStock : {};
+    for (let i = 0; i < WEAPONS.length; i++) {
+      const d = WEAPONS[i], v = rawStock[d.id];
+      S.shadyStock[d.id] = v == null ? d.packStock : clamp(Math.floor(Number(v) || 0), 0, d.packStock);
+    }
+
+    // Smartphone: foto, note, brano.
+    const rawPhone = raw.phone && typeof raw.phone === 'object' ? raw.phone : {};
+    const photos = [];
+    if (Array.isArray(rawPhone.photos)) {
+      for (let i = 0; i < rawPhone.photos.length && photos.length < 24; i++) {
+        const ph = rawPhone.photos[i];
+        if (!ph || typeof ph !== 'object') continue;
+        photos.push({
+          id: String(ph.id || ('p' + i)).slice(0, 40), ts: String(ph.ts || '').slice(0, 24), day: String(ph.day || '').slice(0, 24),
+          scene: String(ph.scene || ''), name: String(ph.name || '').slice(0, 40), emoji: String(ph.emoji || '').slice(0, 8), bg: String(ph.bg || '').slice(0, 240)
+        });
+      }
+    }
+    S.phone.photos = photos;
+    S.phone.notes = String(rawPhone.notes || '').slice(0, 8000);
+    S.phone.track = clamp(Math.floor(Number(rawPhone.track) || 0), 0, PHONE_TRACKS.length - 1);
+    S.phone.app = 'home'; S.phone.photoView = null; S.phone.music = null; S.phone.booted = true;
+
+    // Oggetti posati a terra.
+    clearGroundItems3D();
+    if (Array.isArray(raw.ground)) {
+      for (let i = 0; i < raw.ground.length && i < 24; i++) {
+        const g = raw.ground[i];
+        if (!g || typeof g !== 'object') continue;
+        const kind = String(g.kind || '');
+        if (!INV_INFO[kind] || kind === TOOL_KIND || WEAPON_BY_KIND[kind] || kind === 'phone') continue;
+        const cap = invCap(kind);
+        if (!cap) continue;
+        const gx = Number(g.x), gz = Number(g.z);
+        if (!isFinite(gx) || !isFinite(gz)) continue;
+        spawnGroundItem3D(kind, clamp(Math.floor(Number(g.n) || 1), 1, cap), clamp(gx, BOUNDS.minX, BOUNDS.maxX), clamp(gz, BOUNDS.minZ, BOUNDS.maxZ));
+      }
+    }
+
+    // Auto comprata e sua posizione.
+    removeCar3D();
+    if (raw.car && typeof raw.car === 'object') {
+      const def = carModelById(String(raw.car.id || ''));
+      if (def) {
+        const cx = Number(raw.car.x), cz = Number(raw.car.z), cyaw = Number(raw.car.yaw);
+        const ccx = isFinite(cx) ? clamp(cx, BOUNDS.minX + 1, BOUNDS.maxX - 1) : AUTOSALONE.exit.x;
+        const ccz = isFinite(cz) ? clamp(cz, BOUNDS.minZ + 1, BOUNDS.maxZ - 1) : AUTOSALONE.exit.z;
+        spawnOwnedCar3D(def, ccx, ccz, isFinite(cyaw) ? cyaw : AUTOSALONE.exit.yaw);
+        if (raw.driving) {
+          const rx = Math.cos(S.car.yaw), rz = -Math.sin(S.car.yaw);
+          if (!blocked3D(ccx + rx * 1.7, ccz + rz * 1.7)) { nx = ccx + rx * 1.7; nz = ccz + rz * 1.7; }
+          else if (!blocked3D(ccx - rx * 1.7, ccz - rz * 1.7)) { nx = ccx - rx * 1.7; nz = ccz - rz * 1.7; }
+          else { nx = PLAYER_START.x; nz = PLAYER_START.z; }
+        }
+      }
+    }
+
+    // Armadio di casa (resta anche in GameMeta).
+    if (raw.stashBags != null) {
+      S.stashBags = clamp(Math.floor(Number(raw.stashBags) || 0), 0, 12);
+      persistHomeBags();
+    } else homeStashBags();
+
+    // Posizione e rotazione nel mondo (se era in casa/scuola torna fuori dalla porta).
+    S.inHome = false; S.inSchool = false; S.homeReturn = null; S.schoolReturn = null; S.storageOpen = false;
+    if (homeGroup) homeGroup.visible = false;
+    if (schoolGroup) schoolGroup.visible = false;
+    if (scene && worldFog) scene.fog = worldFog;
+    pino.x = nx; pino.z = nz;
+    pino.yaw = isFinite(Number(pos.yaw)) ? Number(pos.yaw) : Math.PI;
+    S.fpPitch = clamp(Number(pos.pitch) || 0, -0.85, 0.85);
+    pino.root.position.set(pino.x, pino.baseY, pino.z);
+    pino.root.rotation.set(0, pino.yaw, 0);
+    resetPose(pino); pino.root.position.y = pino.baseY;
+
+    lastAmmoKey = ''; lastWantedKey = ''; lastZone3dKey = ''; lastPrompt3dKey = '';
+    updateHud3D(); updateHpUi(); updateWantedUi(); updateAmmoUi(); renderHotbar3D(); updateToolUi3D();
+    updateElecUi(); updateShadyUi(); updateShopUi(); updateFxUi();
+    refreshAllNpcTags();
+    updateZone3D(); updateTags3D();
+    camSnap3D();
+    S.target = computeTarget3D(); updatePrompt3D();
+    updateRadar3D();
+    return true;
+  }
+
+  function loadOpenSave3D(fresh) {
+    nextPeriodicSaveT = 0;
+    if (fresh || !window.GameSave3D) { refreshSaveStateUi3D(); return; }
+    const res = window.GameSave3D.read();
+    lastSaveMs = res.ok ? res.savedAt : 0;
+    if (res.ok) {
+      let ok = false;
+      try { ok = restoreSaveOpen3D(res.data); } catch (e) { ok = false; }
+      if (ok) {
+        toast3d('💾 Salvataggio caricato · ' + fmtStamp3(res.savedAt) + '.', 'good', 3000);
+      } else {
+        window.GameSave3D.clear();
+        toast3d('Salvataggio non valido: nuova partita Open World.', 'warn', 3200);
+      }
+    } else if (res.reason === 'version') {
+      toast3d('Salvataggio di una versione vecchia: nuova partita Open World.', 'warn', 3200);
+    } else if (res.reason === 'corrupt') {
+      toast3d('Salvataggio corrotto: nuova partita Open World.', 'warn', 3200);
+    }
+    refreshSaveStateUi3D();
+  }
+
+  function exportSave3D() {
+    if (!S.active || S.mode !== 'open' || !window.GameSave3D) return;
+    const w = window.GameSave3D.write(saveEnvelopeData());
+    if (!w || !w.ok) { toast3d('Esportazione non riuscita: memoria del browser non disponibile.', 'warn', 2800); return; }
+    lastSaveMs = w.savedAt;
+    const text = window.GameSave3D.exportText(saveEnvelopeData());
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    a.href = url;
+    a.download = 'spaccio-openworld-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* ignora */ } }, 1500);
+    refreshSaveStateUi3D();
+    if (window.sfx) window.sfx('save');
+    toast3d('⬇ Backup esportato: ' + a.download, 'good', 3200);
+  }
+
+  function importSaveText3D(text) {
+    if (!S.active || S.mode !== 'open' || !window.GameSave3D) return false;
+    const res = window.GameSave3D.parseImport(text);
+    if (!res.ok) {
+      toast3d('Backup non valido: file corrotto, non JSON o versione diversa.', 'warn', 3200);
+      if (window.sfx) window.sfx('deny');
+      return false;
+    }
+    reset3D();
+    let ok = false;
+    try { ok = restoreSaveOpen3D(res.data); } catch (e) { ok = false; }
+    if (!ok) {
+      reset3D();
+      refreshSaveStateUi3D();
+      toast3d('Backup non valido: nuova partita Open World.', 'warn', 3200);
+      if (window.sfx) window.sfx('deny');
+      return false;
+    }
+    const w = window.GameSave3D.write(saveEnvelopeData());
+    lastSaveMs = w && w.ok ? w.savedAt : 0;
+    updateToolUi3D();
+    refreshSaveStateUi3D();
+    if (window.sfx) window.sfx('save');
+    toast3d('⬆ Backup importato: partita ripristinata.', 'good', 3200);
+    if (window.syncTouch) window.syncTouch();
+    return true;
+  }
+
+  function importSaveFile3D(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { importSaveText3D(reader.result); };
+    reader.onerror = () => { toast3d('Lettura del file non riuscita.', 'warn', 3000); if (window.sfx) window.sfx('deny'); };
+    reader.readAsText(file);
+  }
+
+  function onResetSaveClick3D() {
+    if (!S.active || S.mode !== 'open') return;
+    if (!resetArmT) {
+      if (resetSave3dBtn) { resetSave3dBtn.classList.add('armed'); resetSave3dBtn.textContent = '⚠ Premi ancora per azzerare'; }
+      toast3d('Premi di nuovo per cancellare il salvataggio Open World e iniziare una nuova partita.', 'warn', 3500);
+      if (window.sfx) window.sfx('click');
+      resetArmT = setTimeout(disarmResetSave3D, 3500);
+      return;
+    }
+    disarmResetSave3D();
+    if (window.GameSave3D) window.GameSave3D.clear();
+    lastSaveMs = 0;
+    if (window.sfx) window.sfx('click');
+    start3D('open', { fresh: true });
+    refreshSaveStateUi3D();
+    toast3d('Dati Open World azzerati: nuova partita.', 'good', 3000);
   }
 
   /* ---------- VITTORIA, PAUSA, AVVIO ---------- */
@@ -6321,6 +6722,8 @@
     pause3dScreen.classList.remove('hidden');
     updateTags3D();
     updateToolUi3D();
+    disarmResetSave3D();
+    refreshSaveStateUi3D();
     if (window.sfx) window.sfx('click');
     if (window.syncTouch) window.syncTouch();
   }
@@ -6361,6 +6764,9 @@
   function reset3D() {
     if (!renderer) return;
     const open = S.mode === 'open';
+    if (saveDirtyT) { clearTimeout(saveDirtyT); saveDirtyT = 0; }
+    savePending = false; nextPeriodicSaveT = 0;
+    disarmResetSave3D();
     S.state = 'play'; S.phase = open ? 'open' : 'buy';
     if (open) {
       S.money = OPEN_START_CASH; S.stock = 0; S.sold = 0; S.revenue = 0; S.cost = 0;
@@ -6491,7 +6897,7 @@
     }
   }
 
-  function start3D(mode) {
+  function start3D(mode, opts) {
     if (!S.available || !renderer) return;
     if (window.closeActionBar) window.closeActionBar({ relock: false });
     S.mode = mode === 'open' ? 'open' : 'story';
@@ -6512,11 +6918,14 @@
     resize3D();
     reset3D();
     updateToolUi3D();
+    if (S.mode === 'open') loadOpenSave3D(!!(opts && opts.fresh));
+    refreshSaveStateUi3D();
     if (window.sfx) window.sfx('click');
     if (window.syncTouch) window.syncTouch();
   }
 
   function deactivate3D() {
+    if (S.active && S.mode === 'open') saveExit3D();
     if (window.closeActionBar) window.closeActionBar({ relock: false });
     document.body.classList.remove('mode3d-open');
     S.active = false; S.state = 'idle';
@@ -6932,6 +7341,13 @@
     if (dt > 0.05) dt = 0.05;
     dt *= S.timeScale || 1;
     S.t += dt;
+    if (S.active && S.mode === 'open' && S.state === 'play') {
+      if (!nextPeriodicSaveT) nextPeriodicSaveT = now + SAVE_PERIOD_MS;
+      else if (now >= nextPeriodicSaveT) {
+        nextPeriodicSaveT = now + SAVE_PERIOD_MS;
+        if (!savePending && !saveDirtyT) saveOpen3D(false);
+      }
+    }
 
     if (S.state === 'play') updatePlay3D(dt);
     else if (S.state === 'cutscene') updateCutscene3D(dt);
@@ -7036,6 +7452,18 @@
       const shadyCloseBtn = $('shadyCloseBtn');
       if (shadyCloseBtn) shadyCloseBtn.addEventListener('click', closeShady3D);
     }
+    if (saveNow3dBtn) saveNow3dBtn.addEventListener('click', () => { saveOpen3D(true); });
+    if (exportSave3dBtn) exportSave3dBtn.addEventListener('click', exportSave3D);
+    if (importSave3dBtn) importSave3dBtn.addEventListener('click', () => {
+      if (importSave3dInput) { importSave3dInput.value = ''; importSave3dInput.click(); }
+    });
+    if (importSave3dInput) importSave3dInput.addEventListener('change', () => {
+      const f = importSave3dInput.files && importSave3dInput.files[0];
+      if (f) importSaveFile3D(f);
+    });
+    if (resetSave3dBtn) resetSave3dBtn.addEventListener('click', onResetSaveClick3D);
+    window.addEventListener('beforeunload', () => { if (S.active && S.mode === 'open') saveExit3D(); });
+    window.addEventListener('pagehide', () => { if (S.active && S.mode === 'open') saveExit3D(); });
     if (phone3d) {
       const phoneCloseBtn = $('phoneCloseBtn');
       if (phoneCloseBtn) phoneCloseBtn.addEventListener('click', closePhone3D);
@@ -7066,7 +7494,7 @@
           else if (a === 'musicToggle') { if (S.phone.music) stopPhoneMusic(); else startPhoneMusic(); renderPhoneView(); }
         });
         phoneView.addEventListener('input', (e) => {
-          if (e.target && e.target.id === 'phoneNotes') S.phone.notes = e.target.value;
+          if (e.target && e.target.id === 'phoneNotes') { S.phone.notes = e.target.value; queueSave3D(); }
         });
       }
     }
@@ -7118,7 +7546,11 @@
     const resumeBtn = $('resume3dBtn');
     if (resumeBtn) resumeBtn.addEventListener('click', resume3D);
     const restartBtn = $('restart3dBtn');
-    if (restartBtn) restartBtn.addEventListener('click', () => { if (window.sfx) window.sfx('click'); start3D(S.mode); });
+    if (restartBtn) restartBtn.addEventListener('click', () => {
+      if (window.sfx) window.sfx('click');
+      if (S.mode === 'open' && window.GameSave3D) window.GameSave3D.clear();
+      start3D(S.mode, { fresh: S.mode === 'open' });
+    });
     const menuBtn = $('menu3dBtn');
     if (menuBtn) menuBtn.addEventListener('click', goMenuFrom3D);
     const replayBtn = $('replay3dBtn');
@@ -7180,6 +7612,12 @@
       get shadyStock() { return S.shadyStock; },
       get kills() { return S.kills; },
       get reloading() { return !!S.reload; },
+      saveNow: function () { return saveOpen3D(true); },
+      saveSnapshot: saveEnvelopeData,
+      exportSave: function () { return window.GameSave3D ? window.GameSave3D.exportText(saveEnvelopeData()) : ''; },
+      importSaveText: importSaveText3D,
+      resetSave: onResetSaveClick3D,
+      get saveState() { return { lastSaveMs: lastSaveMs, pending: !!savePending, key: window.GameSave3D ? window.GameSave3D.KEY : '' }; },
       get elecOpen() { return S.elecOpen; },
       get phoneOpen() { return S.phoneOpen; },
       get unboxing() { return S.unboxing; },

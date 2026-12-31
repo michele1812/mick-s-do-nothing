@@ -159,6 +159,14 @@ Tutte le collisioni (rettangoli per edifici e auto, cerchi per alberi, lampioni 
 - **Colpo letale**: ogni colpo a segno **elimina subito** il passante (nessun colpo di grazia, niente soldi). Il corpo resta a terra 40 secondi con l'etichetta «💀 eliminato», i passanti vicini scappano e gli spari avvisano la polizia (inseguimento se un poliziotto è abbastanza vicino).
 - Controlli aggiornati anche sui pulsanti touch (`Q` diventa «Spara», `R` «Ricarica») e nel tasto Azione. Dentro casa o a scuola non si spara.
 
+### 3D · Salvataggio Open World
+
+- L'Open World salva da solo i progressi nel browser (`localStorage`, chiave `spaccio_openworld_save_v1`). Il salvataggio è un unico oggetto JSON con: soldi, vita, attenzione della polizia, eliminazioni, tempo, posizione e rotazione di Pino, inventario a 5 slot (e-cig con tiri residui, smartphone, armi con caricatore e riserva), scorte del tizio losco, oggetti posati a terra, auto comprata e sua posizione, foto/note/brano del telefono, armadio di casa.
+- **Autosalvataggio**: dopo ogni azione importante (acquisto, tiro di e-cig, fumo, sparo, ricarica, cambio slot, posa/raccolta, vendita, ingresso/uscita da casa, scuola e auto, letto, frigo, armadio, foto e note del telefono), ogni 10 secondi mentre giochi e prima di chiudere la pagina (`beforeunload`/`pagehide`).
+- **Caricamento automatico**: quando premi «3D · Open World» il gioco carica l'ultimo salvataggio e mostra il toast «Salvataggio caricato». Se il salvataggio è corrotto o di una versione vecchia, viene eliminato e parte una nuova partita con un avviso.
+- **Menu Pausa** (`P` o `Esc`): riquadro «Salvataggio Open World» con **Salva ora**, **Esporta backup (.json)**, **Importa backup (.json)** e **Nuova partita / Reset dati** (chiede conferma con un secondo clic).
+- Se salvi mentre sei in casa o a scuola, al caricamento Pino ricompare fuori dalla porta. Se salvi in auto, al caricamento l'auto resta dov'era e Pino è sceso accanto. I traguardi e i record restano in `spaccio_meta_v2` e non vengono azzerati dal reset dell'Open World.
+
 ### 3D · Scuola
 
 Nel cortile, davanti alla porta d'ingresso dell'edificio scolastico, compare l'etichetta **SCUOLA**. Avvicinati alla porta e premi `E` per entrare (in Storia e in Open World).
