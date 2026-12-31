@@ -18,6 +18,11 @@
 
 html, body { height: 100%; }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -26,6 +31,9 @@ body {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
   background:
     radial-gradient(1100px 680px at 18% 8%, rgba(52, 98, 134, .35), transparent 62%),
     radial-gradient(900px 620px at 86% 92%, rgba(160, 116, 24, .16), transparent 60%),
@@ -46,7 +54,8 @@ button { font-family: inherit; }
    ============================================================ */
 .game-shell {
   position: relative;
-  width: min(1280px, calc(100vw - 24px), calc((100vh - 24px) * 16 / 9));
+  width: min(1280px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), calc((100vh - 24px) * 16 / 9));
+  width: min(1280px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), calc((100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 16 / 9));
   aspect-ratio: 16 / 9;
   container-type: size;
   border-radius: 22px;
@@ -2317,6 +2326,11 @@ kbd {
   -webkit-user-select: text;
 }
 .name-field input:focus { border-color: #ffd23f; box-shadow: 0 0 0 2px rgba(255, 210, 63, .25); }
+
+/* iOS Safari: un input sotto i 16px fa zoomare la pagina quando lo tocchi */
+@media (hover: none), (pointer: coarse) {
+  .name-field input { font-size: 16px; }
+} 
 
 .icon-btn.active { background: #ffd23f; color: #17212b; }
 
