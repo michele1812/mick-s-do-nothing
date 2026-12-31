@@ -435,6 +435,34 @@ function sfx(name) {
     case 'achieve':
       [659, 831, 988, 1245, 1661].forEach((f, i) => tone(f, 0.2, { type: 'triangle', vol: 0.08, when: i * 0.08 }));
       break;
+    case 'gunPistol':
+      tone(220, 0.11, { type: 'square', vol: 0.1, end: 65 });
+      tone(1100, 0.04, { type: 'sawtooth', vol: 0.08, end: 300 });
+      tone(140, 0.16, { type: 'triangle', vol: 0.06, end: 50, when: 0.02 });
+      break;
+    case 'gunRevolver':
+      tone(160, 0.16, { type: 'square', vol: 0.12, end: 50 });
+      tone(800, 0.05, { type: 'sawtooth', vol: 0.09, end: 220 });
+      tone(100, 0.22, { type: 'triangle', vol: 0.07, end: 40, when: 0.02 });
+      break;
+    case 'gunRifle':
+      tone(130, 0.22, { type: 'square', vol: 0.14, end: 45 });
+      tone(1000, 0.06, { type: 'sawtooth', vol: 0.1, end: 180 });
+      tone(80, 0.28, { type: 'triangle', vol: 0.08, end: 35, when: 0.03 });
+      break;
+    case 'empty':
+      tone(1200, 0.03, { type: 'square', vol: 0.04 });
+      tone(700, 0.03, { type: 'square', vol: 0.03, when: 0.05 });
+      break;
+    case 'reload':
+      tone(520, 0.05, { type: 'triangle', vol: 0.05 });
+      tone(340, 0.07, { type: 'square', vol: 0.045, when: 0.16 });
+      tone(660, 0.05, { type: 'triangle', vol: 0.05, when: 0.34 });
+      break;
+    case 'hit':
+      tone(200, 0.12, { type: 'triangle', vol: 0.09, end: 70 });
+      tone(90, 0.2, { type: 'sine', vol: 0.07, when: 0.02 });
+      break;
   }
 }
 

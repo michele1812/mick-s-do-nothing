@@ -3641,3 +3641,137 @@ kbd {
 .pmus-track strong { font-size: clamp(8px, 2vh, 11px); font-weight: 900; }
 .pmus-track small { font-size: clamp(6.5px, 1.6vh, 8.5px); font-weight: 700; color: #9fb2c6; }
 
+/* ============================================================
+   TIZIO LOSCO: ARMI E MUNIZIONI (OPEN WORLD 3D)
+   ============================================================ */
+.ammo3d {
+  position: absolute;
+  left: clamp(9px, 1.4cqw, 18px);
+  top: clamp(140px, 17.4cqw, 200px);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px 5px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 160, 100, .55);
+  background: rgba(18, 12, 10, .9);
+  color: #ffe9d6;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .42);
+  pointer-events: none;
+  max-width: 82%;
+  transition: opacity .2s ease;
+}
+.ammo3d.hidden { display: none; }
+.ammo3d.empty { border-color: rgba(255, 90, 80, .8); }
+.ammo3d.reloading { border-color: rgba(125, 227, 255, .7); }
+.ammo-ico { font-size: clamp(16px, 1.5cqw, 20px); line-height: 1; }
+.ammo-main { display: flex; flex-direction: column; line-height: 1.15; }
+.ammo-main strong { font-size: clamp(9.5px, .84cqw, 11.5px); font-weight: 900; color: #ffb46b; letter-spacing: .02em; }
+.ammo-main small { font-size: clamp(8.5px, .76cqw, 10.5px); font-weight: 800; color: #e9d4c4; }
+.ammo-main small b { color: #fff3e2; font-weight: 900; }
+.ammo-hint {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(255, 150, 90, .16);
+  border: 1px solid rgba(255, 160, 100, .3);
+  font-size: clamp(8px, .72cqw, 9.5px);
+  font-weight: 900;
+  color: #ffd7b8;
+  white-space: nowrap;
+}
+.ammo3d.empty .ammo-hint { background: rgba(255, 90, 80, .2); border-color: rgba(255, 90, 80, .5); color: #ffc1b8; }
+.ammo3d.reloading .ammo-hint { background: rgba(125, 227, 255, .18); border-color: rgba(125, 227, 255, .5); color: #bdeeff; }
+.hud3d.cinematic .ammo3d { opacity: 0; }
+.hslot.weapon .hslot-n { color: #ffb46b; }
+
+.shady3d {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 7, 9, .68);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.shady3d.hidden { display: none; }
+.shady-card {
+  width: min(92%, 460px);
+  max-height: 94%;
+  overflow-y: auto;
+  padding: clamp(14px, 1.6cqw, 22px);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 150, 90, .45);
+  background: linear-gradient(160deg, #241612, #0d0b0c);
+  color: #eef3f8;
+  text-align: center;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, .65);
+}
+.shady-card .shop-kicker { color: #ff9a5c; }
+.shady-card h3 {
+  margin: 2px 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(24px, 2.6cqw, 34px);
+  line-height: 1.05;
+  letter-spacing: .03em;
+  color: #ffb46b;
+  text-shadow: 0 3px 0 #6b2f14;
+}
+.shady-line {
+  margin: 0 0 clamp(6px, .7cqw, 10px);
+  font-size: clamp(9.5px, .86cqw, 11.5px);
+  font-weight: 700;
+  font-style: italic;
+  color: #d8b7a6;
+}
+.shady-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, .6cqw, 8px);
+  margin-bottom: clamp(8px, .9cqw, 12px);
+}
+.shady-sep {
+  margin: 4px 0 0;
+  font-size: clamp(8px, .72cqw, 9.5px);
+  font-weight: 900;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #d39a78;
+  text-align: left;
+}
+.shady-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: clamp(6px, .65cqw, 9px) clamp(8px, .8cqw, 11px);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 150, 90, .3);
+  background: rgba(255, 140, 80, .07);
+  color: #eef3f8;
+  font-family: var(--body);
+  cursor: pointer;
+  text-align: left;
+  transition: transform .12s ease, background .12s ease, border-color .12s ease;
+}
+.shady-item .shop-ico { background: rgba(255, 140, 80, .16); }
+.shady-item:hover { background: rgba(255, 150, 90, .17); border-color: rgba(255, 160, 100, .85); transform: translateY(-1px); }
+.shady-item:active { transform: translateY(1px); }
+.shady-item:disabled { cursor: default; }
+.shady-item.poor { opacity: .5; }
+.shady-item.owned { border-color: rgba(143, 240, 178, .5); background: rgba(143, 240, 178, .08); }
+.shady-item.soldout { opacity: .55; }
+.shady-item b { font-size: clamp(13px, 1.15cqw, 16px); font-weight: 900; color: #ffb46b; white-space: nowrap; }
+.shady-item.owned b { color: #8ff0b2; }
+.shady-item.soldout b { color: #c8a999; font-size: clamp(10px, .92cqw, 12px); }
+.shady3d:not(.hidden) .shady-card { animation: shopCardIn .3s cubic-bezier(.2, .9, .3, 1.15) both; }
+.shady3d:not(.hidden) .shady-item { animation: shopItemIn .32s ease both; }
+.shady3d:not(.hidden) .shady-item:nth-child(2) { animation-delay: .04s; }
+.shady3d:not(.hidden) .shady-item:nth-child(3) { animation-delay: .08s; }
+.shady-item.bought { animation: shopBought .62s ease; }
+.shady-item.denied { animation: shopDenied .62s ease; }
+

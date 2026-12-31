@@ -136,6 +136,8 @@
           <button class="hslot" data-slot="4" type="button" aria-label="Slot 5"></button>
         </div>
 
+        <div id="ammo3d" class="ammo3d hidden" aria-live="polite"></div>
+
         <div class="radar3d" aria-label="Radar della città">
           <canvas id="radar3dCanvas" width="344" height="252"></canvas>
         </div>
@@ -234,6 +236,18 @@
           </div>
           <p class="shop-hint">Lo smartphone va nello zaino. Scegli il suo slot con <kbd>1</kbd>–<kbd>5</kbd> e aprilo con <kbd>Q</kbd> (o con il tasto Azione su mobile).</p>
           <button id="elecCloseBtn" class="btn btn-ghost btn-small" type="button">Chiudi (E)</button>
+        </div>
+      </div>
+
+      <div id="shadyModal" class="shady3d hidden" role="dialog" aria-label="Tizio losco: armi e munizioni">
+        <div class="shady-card">
+          <div class="shop-kicker">MERCATO NERO</div>
+          <h3>Tizio losco</h3>
+          <p class="shady-line">«Psst… armi a poco prezzo. I colpi li vendo solo io.»</p>
+          <p id="shadyCash" class="shop-cash">Portafoglio: €0</p>
+          <div id="shadyBody" class="shady-list"></div>
+          <p class="shop-hint">Le armi vanno nello zaino (5 slot). Scegli lo slot con <kbd>1</kbd>–<kbd>5</kbd>, spara con <kbd>Q</kbd> o <kbd>LMB</kbd>, ricarica con <kbd>R</kbd>. I colpi si comprano <strong>solo qui</strong>.</p>
+          <button id="shadyCloseBtn" class="btn btn-ghost btn-small" type="button">Chiudi (E)</button>
         </div>
       </div>
 
@@ -412,7 +426,7 @@
               3D · Open World <span class="btn-sub">Roll, pugni, shop, polizia</span>
             </button>
           </div>
-          <p class="start-modes-note">In 3D: <strong>Storia</strong> = compra da Omar e rivendi (€100 per la gita). <strong>Open World</strong> = gira la città, compra erba, rolla le canne (R), vendile ai passanti o nei bagni della scuola (E), mena pugni (F), fuma canne (G) o sigarette (C) o sigarette elettroniche (Q, 10 tiri, €10 dallo Shop 24H), compra un'auto all'Autosalone e guidala nell'area est con rotatoria e viale, e scappa dalla polizia. All'ElettroPiù (lato sud, a ovest) compri uno smartphone da €100 con Fotocamera, Galleria, Note, Mappe e Musica: aprilo dallo zaino con Q. Lo slot 1 è sempre il tool bloccato <strong>Corpo a corpo / Trasporto</strong>: con lo slot 1 attivo <kbd>LMB</kbd> = pugno, <kbd>Q</kbd> = calcio sinistro, <kbd>R</kbd> = colpo destro, <kbd>G</kbd> = raccogli/trasporta/rilascia i corpi svenuti (timer 15s).</p>
+          <p class="start-modes-note">In 3D: <strong>Storia</strong> = compra da Omar e rivendi (€100 per la gita). <strong>Open World</strong> = gira la città, compra erba, rolla le canne (R), vendile ai passanti o nei bagni della scuola (E), mena pugni (F), fuma canne (G) o sigarette (C) o sigarette elettroniche (Q, 10 tiri, €10 dallo Shop 24H), compra un'auto all'Autosalone e guidala nell'area est con rotatoria e viale, e scappa dalla polizia. All'ElettroPiù (lato sud, a ovest) compri uno smartphone da €100 con Fotocamera, Galleria, Note, Mappe e Musica: aprilo dallo zaino con Q. In fondo all'angolo sud-ovest c'è il <strong>tizio losco</strong>: vende pistola, revolver, fucile compatto e i colpi (solo lui). Scegli l'arma con 1-5, spara con Q o LMB, ricarica con R. Lo slot 1 è sempre il tool bloccato <strong>Corpo a corpo / Trasporto</strong>: con lo slot 1 attivo <kbd>LMB</kbd> = pugno, <kbd>Q</kbd> = calcio sinistro, <kbd>R</kbd> = colpo destro, <kbd>G</kbd> = raccogli/trasporta/rilascia i corpi svenuti (timer 15s).</p>
 
           <div class="difficulty" role="group" aria-label="Difficoltà modalità 2D">
             <span class="difficulty-label">Difficoltà 2D</span>

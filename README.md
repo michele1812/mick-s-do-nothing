@@ -148,6 +148,17 @@ Tutte le collisioni (rettangoli per edifici e auto, cerchi per alberi, lampioni 
 - App incluse: **Fotocamera** (anteprima simulata e scatto, con flash), **Galleria** (foto scattate, con vista grande), **Note** (si salva mentre scrivi), **Mappe** (mappa della città con la tua posizione e i negozi), **Musica** (3 brani sintetici con play/stop).
 - Pulsanti: **‹ Indietro** in ogni app, tondo sotto lo schermo per tornare alla home, **Chiudi ✕** (anche `Esc`/`P`) per riporre il telefono.
 
+### 3D · Il tizio losco: armi e munizioni
+
+- Nell'**angolo nascosto a sud-ovest** della mappa (dietro l'ElettroPiù, vicino a cassonetto, casse e tenda) c'è il **Tizio losco** (etichetta «Tizio losco · armi e colpi · premi E», punto arancione sul radar e sulle Mappe del telefono). Solo in Open World: avvicinati e premi `E` per aprire il suo menu.
+- **Catalogo e prezzi**: **Pistola 9mm** €30 (caricatore 6, riserva inclusa 6), **Revolver .38** €45 (caricatore 5, riserva inclusa 5), **Fucile compatto** €65 (caricatore 4, riserva inclusa 4). Ogni arma si compra una sola volta (1 slot) e non si può posare a terra.
+- **Munizioni solo dal tizio losco**: pacchetti da 6 colpi pistola €6, 5 colpi revolver €8, 4 colpi fucile €10. Il tizio ha solo **3 pacchetti per arma** (poi «Esaurito»). Limiti riserva: pistola 18, revolver 15, fucile 12. Nessun altro negozio, passante o drop dà colpi.
+- **HUD e zaino**: quando selezioni un'arma, in alto a sinistra compare il riquadro con **Caricatore** e **Riserva**; lo slot della barra mostra `caricatore/riserva` e la riga HUD dello zaino elenca le armi possedute. Il menu del tizio mostra caricatore e riserva di ogni arma.
+- **Sparo**: con l'arma selezionata (`1`–`5`) premi `Q` o `LMB` (o il tasto grande Azione su touch). Pino mira avanti: il colpo colpisce il passante più vicino nel cono di tiro se la linea è libera (i muri fermano il colpo). Ogni sparo consuma 1 colpo, con rinculo, lampo, tracciante, luce e suono sintetizzato (pistola, revolver e fucile hanno suoni diversi).
+- **Ricarica**: premi `R` (con l'arma selezionata). A caricatore vuoto si sente il clic e compare l'avviso; se la riserva è 0 bisogna tornare dal tizio losco.
+- **Colpo letale**: ogni colpo a segno **elimina subito** il passante (nessun colpo di grazia, niente soldi). Il corpo resta a terra 40 secondi con l'etichetta «💀 eliminato», i passanti vicini scappano e gli spari avvisano la polizia (inseguimento se un poliziotto è abbastanza vicino).
+- Controlli aggiornati anche sui pulsanti touch (`Q` diventa «Spara», `R` «Ricarica») e nel tasto Azione. Dentro casa o a scuola non si spara.
+
 ### 3D · Scuola
 
 Nel cortile, davanti alla porta d'ingresso dell'edificio scolastico, compare l'etichetta **SCUOLA**. Avvicinati alla porta e premi `E` per entrare (in Storia e in Open World).

@@ -35,6 +35,15 @@
   const LOT = { x1: 20, x2: 37, z1: -37, z2: -12 };
   const AUTOSALONE = { x: 28, z: -32.5, w: 16, d: 8, spot: { x: 28, z: -26.9, r: 2.1 }, exit: { x: 28, z: -19.0, yaw: 0 } };
   const ELECTRO = { x: -17, z: 17.6, w: 8.6, d: 6.0, spot: { x: -17, z: 14.1, r: 2.35 }, phonePrice: 100 };
+  // Angolo nascosto a sud-ovest: il tizio losco vende armi e colpi
+  const SHADY = { x: -29.9, z: 21.1, yaw: 2.09, r: 2.35, name: 'Tizio losco' };
+  const WEAPONS = [
+    { id: 'pistol', short: 'Pistola', name: 'Pistola 9mm', icon: '🔫', price: 30, mag: 6, initReserve: 6, reserveMax: 18, pack: 6, packPrice: 6, packStock: 3, range: 24, cooldown: 0.34, reload: 0.95, recoil: 1.0, sfx: 'gunPistol', tracer: 0xfff0a8, desc: 'Compatta e precisa' },
+    { id: 'revolver', short: 'Revolver', name: 'Revolver .38', icon: '🔫', price: 45, mag: 5, initReserve: 5, reserveMax: 15, pack: 5, packPrice: 8, packStock: 3, range: 28, cooldown: 0.62, reload: 1.35, recoil: 1.6, sfx: 'gunRevolver', tracer: 0xffd27a, desc: 'Colpo pesante, rinculo forte' },
+    { id: 'rifle', short: 'Fucile', name: 'Fucile compatto', icon: '🔫', price: 65, mag: 4, initReserve: 4, reserveMax: 12, pack: 4, packPrice: 10, packStock: 3, range: 40, cooldown: 0.78, reload: 1.6, recoil: 1.9, sfx: 'gunRifle', tracer: 0xffe6b0, desc: 'Tiro lungo, caricatore piccolo' }
+  ];
+  const WEAPON_BY_KIND = {};
+  for (let i = 0; i < WEAPONS.length; i++) WEAPON_BY_KIND[WEAPONS[i].id] = WEAPONS[i];
   const CAR_R = 1.05;
   const CAR_MODELS = [
     { id: 'ciao', name: 'Ciao 500', price: 40, maxSpeed: 9.5, accel: 5.4, steering: 1.55, resist: 0.55, color: 0xd9d3c4, css: '#d9d3c4', tag: 'Piccola e affidabile' },
@@ -155,6 +164,7 @@
   const toolHint = $('toolHint');
   const autoModal = $('autoModal'), autoBody = $('autoBody'), autoCash = $('autoCash');
   const elecModal = $('elecModal'), elecCash = $('elecCash'), elecBuyBtn = $('elecBuyPhone');
+  const shadyModal = $('shadyModal'), shadyCash = $('shadyCash'), shadyBody = $('shadyBody'), ammo3d = $('ammo3d');
   const unbox3d = $('unbox3d'), phone3d = $('phone3d'), phoneView = $('phoneView'), phoneClock = $('phoneClock'), phoneBattery = $('phoneBattery'), phoneScreen = $('phoneScreen');
   const radarCanvasEl = $('radar3dCanvas');
 
@@ -185,6 +195,9 @@
     cut: null, sale: null,
     driving: false, car: null, ownedCar: null, autoOpen: false, carShake: 0,
     elecOpen: false, phoneOpen: false, unboxing: false,
+    shadyOpen: false, shot: null, reload: null, fireCd: 0, kills: 0,
+    guns: { pistol: { mag: 0, reserve: 0 }, revolver: { mag: 0, reserve: 0 }, rifle: { mag: 0, reserve: 0 } },
+    shadyStock: { pistol: 3, revolver: 3, rifle: 3 },
     phone: { app: 'home', booted: false, photos: [], notes: '', photoView: null, music: null, openT: 0, track: 0 },
     firstPerson: false, fpPitch: 0, inHome: false, homeReturn: null, inSchool: false, schoolReturn: null,
     fridgeReady: true, sleepT: 0, sleepDone: false, storageOpen: false, stashBags: 0,
@@ -206,6 +219,7 @@
   const schoolBuyers = [];
   const colliders = [];
   let autoSeller = null, autoTag = null, electroTag = null;
+  let shadyNpc = null, shadyTag = null, shotFx = null;
   let radarStatic = null, radarNextT = 0;
 
   /* ---------- UTILI ---------- */
@@ -614,6 +628,31 @@
     canTop.position.y = 0.055; enG.add(canTop);
     enG.position.set(0, 0.075, -0.02); enG.rotation.set(0.15, 0.2, -0.15);
     enG.visible = false; hand.add(enG); items.energy = enG;
+    // Armi in prima persona
+    const gunMetal = new T.MeshStandardMaterial({ color: 0x20242b, roughness: 0.36, metalness: 0.7 });
+    const gunGrip = std(0x2a211a, 0.8, 0.1);
+    const makeFpGun = (len, drum, stock) => {
+      const g = new T.Group();
+      g.position.set(0, 0.075, -0.02);
+      const body = new T.Mesh(new T.BoxGeometry(0.036, 0.06, len), gunMetal); body.position.set(0, 0.01, -len * 0.42); g.add(body);
+      const barrel = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, len * 0.72, 10), gunMetal);
+      barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.03, -len * 0.86); g.add(barrel);
+      const grip = new T.Mesh(new T.BoxGeometry(0.03, 0.11, 0.045), gunGrip);
+      grip.position.set(0, -0.065, 0.015); grip.rotation.x = -0.22; g.add(grip);
+      if (drum) {
+        const d = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.05, 12), gunMetal);
+        d.rotation.x = Math.PI / 2; d.position.set(0, 0.008, -len * 0.3); g.add(d);
+      }
+      if (stock) {
+        const st = new T.Mesh(new T.BoxGeometry(0.034, 0.075, 0.2), gunGrip);
+        st.position.set(0, -0.005, len * 0.42); st.rotation.x = 0.12; g.add(st);
+      }
+      g.visible = false; hand.add(g);
+      return g;
+    };
+    items.pistol = makeFpGun(0.2, false, false);
+    items.revolver = makeFpGun(0.22, true, false);
+    items.rifle = makeFpGun(0.34, false, true);
 
     rig.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
     rig.userData = {
@@ -1415,6 +1454,7 @@
     radarDot(ctx, 16.6, 2.2, '#ffe26b', 3.2);
     radarDot(ctx, 28, -28.2, '#ff7a6b', 3.2);
     radarDot(ctx, SUPPLIER.x, SUPPLIER.z, '#8ff0b2', 3);
+    radarDot(ctx, SHADY.x, SHADY.z, '#ff9a5c', 3);
     radarStatic = c;
   }
   function updateRadar3D() {
@@ -2559,6 +2599,63 @@
       addRectCollider(ex1, ez1, ex2, ez2);
     })();
 
+    // Angolo nascosto a sud-ovest: il tizio losco e il suo banchetto
+    (function addShadyCorner() {
+      const g = new T.Group(); g.position.set(SHADY.x, 0.03, SHADY.z); scene.add(g);
+      const iron = std(0x2c322d, 0.86, 0.15);
+      const ironDark = std(0x181c1b, 0.9, 0.1);
+      const wood = std(0x5a3f28, 0.9, 0);
+      const tarp = std(0x2a211e, 0.94, 0);
+      // muretti del vicolo
+      addBox(g, 5.6, 2.4, 0.3, -1.2, 1.2, 3.0, ironDark);
+      addBox(g, 0.3, 2.4, 4.0, -3.6, 1.2, 1.2, ironDark);
+      addRectCollider(SHADY.x - 3.75, SHADY.z - 0.8, SHADY.x - 3.45, SHADY.z + 3.2);
+      // cassonetto grande
+      addBox(g, 2.6, 1.45, 1.35, -2.1, 0.75, 2.0, iron);
+      addBox(g, 2.7, 0.12, 1.45, -2.1, 1.52, 2.0, ironDark);
+      addBox(g, 2.2, 0.1, 0.5, -2.1, 1.64, 2.0, std(0x3a403c, 0.8, 0.2));
+      addBox(g, 0.14, 0.5, 0.14, -3.25, 0.25, 2.0, ironDark);
+      addBox(g, 0.14, 0.5, 0.14, -0.95, 0.25, 2.0, ironDark);
+      addRectCollider(SHADY.x - 3.4, SHADY.z + 1.3, SHADY.x - 0.8, SHADY.z + 2.7);
+      // casse impilate
+      addBox(g, 0.7, 0.7, 0.7, -2.4, 0.35, -0.9, wood);
+      addBox(g, 0.74, 0.07, 0.74, -2.4, 0.72, -0.9, std(0x6b4c31, 0.86, 0));
+      addBox(g, 0.5, 0.5, 0.5, -2.35, 1.0, -0.95, wood);
+      addBox(g, 0.5, 0.5, 0.5, -2.9, 0.25, 0.05, std(0x4c3724, 0.9, 0));
+      addCircleCollider(SHADY.x - 2.4, SHADY.z - 0.9, 0.48);
+      addCircleCollider(SHADY.x - 2.9, SHADY.z + 0.05, 0.36);
+      // bancarella con le armi in mostra
+      addBox(g, 1.05, 0.55, 0.62, 1.55, 0.3, 0.75, wood);
+      addBox(g, 1.12, 0.06, 0.7, 1.55, 0.62, 0.75, std(0x33251a, 0.86, 0));
+      addRectCollider(SHADY.x + 1.0, SHADY.z + 0.4, SHADY.x + 2.1, SHADY.z + 1.1);
+      const gunMat = std(0x1b1f24, 0.4, 0.65);
+      addBox(g, 0.24, 0.05, 0.07, 1.35, 0.68, 0.68, gunMat);
+      addBox(g, 0.07, 0.1, 0.05, 1.46, 0.63, 0.68, std(0x2a211a, 0.8, 0.1));
+      addBox(g, 0.28, 0.06, 0.08, 1.72, 0.69, 0.82, gunMat);
+      addBox(g, 0.1, 0.09, 0.09, 1.62, 0.67, 0.82, gunMat);
+      addBox(g, 0.4, 0.05, 0.07, 1.6, 0.67, 0.55, gunMat);
+      // tenda e pali
+      addMesh(g, new T.CylinderGeometry(0.05, 0.06, 2.75, 10), ironDark, -1.7, 1.38, -1.25);
+      addMesh(g, new T.CylinderGeometry(0.05, 0.06, 2.75, 10), ironDark, 1.55, 1.38, -1.15);
+      addBox(g, 3.7, 0.08, 2.7, -0.05, 2.7, 0.05, tarp);
+      addBox(g, 3.72, 0.03, 0.34, -0.05, 2.66, -1.18, std(0x7a2a20, 0.9, 0));
+      // lanterna rossa fioca
+      const lampMat = new T.MeshStandardMaterial({ color: 0xffb08a, emissive: 0xff6a3a, emissiveIntensity: 1.5, roughness: 0.45 });
+      addMesh(g, new T.SphereGeometry(0.11, 12, 10), lampMat, 0.25, 2.32, -0.85);
+      const sl = new T.PointLight(0xff8a55, 0.85, 8.5, 2); sl.position.set(0, 2.15, 0.2); g.add(sl);
+      // il tizio losco
+      shadyNpc = createPerson({
+        hood: true, sleeve: 'long', skin: '#7a4c34', shirt: '#1b1d22', shirtDark: '#0d0e11',
+        pants: '#23252b', shoes: '#1a1a1d', sole: '#3a3a3e', hair: '#141312', style: 'beanie', capColor: 0x15171b, glasses: true, scale: 1.0
+      });
+      shadyNpc.x = SHADY.x; shadyNpc.z = SHADY.z; shadyNpc.yaw = SHADY.yaw;
+      shadyNpc.root.position.set(shadyNpc.x, shadyNpc.baseY, shadyNpc.z);
+      shadyNpc.root.rotation.y = shadyNpc.yaw;
+      scene.add(shadyNpc.root);
+      addMesh(shadyNpc.root, new T.TorusGeometry(0.09, 0.013, 8, 20), metalGold, 0, 1.4, 0.09, { rot: [1.25, 0, 0] });
+      addCircleCollider(SHADY.x, SHADY.z, 0.34);
+    })();
+
     // casa del protagonista e interno
     buildHouse3D(scene);
     buildHomeInterior3D(scene);
@@ -2640,6 +2737,10 @@
     electroTag.className = 'tag3d dealer is-hidden';
     electroTag.innerHTML = '<span class="tag-badge">📱</span><span class="tag-dealer-text"><span class="tag-name">ElettroPiù</span><small>Smartphone · premi E</small></span>';
     tagsEl.appendChild(electroTag);
+    shadyTag = document.createElement('div');
+    shadyTag.className = 'tag3d dealer is-hidden';
+    shadyTag.innerHTML = '<span class="tag-badge">🔫</span><span class="tag-dealer-text"><span class="tag-name">Tizio losco</span><small>armi e colpi · premi E</small></span>';
+    tagsEl.appendChild(shadyTag);
 
     resize3D();
   }
@@ -2687,7 +2788,10 @@
     energy: { icon: '⚡', name: 'Energetica', plural: 'Energetiche' },
     weed: { icon: '🌿', name: 'Erba', plural: "Porzioni d'erba" },
     joint: { icon: '🍁', name: 'Canna', plural: 'Canne' },
-    phone: { icon: '📱', name: 'Smartphone', plural: 'Smartphone' }
+    phone: { icon: '📱', name: 'Smartphone', plural: 'Smartphone' },
+    pistol: { icon: '🔫', name: 'Pistola 9mm', plural: 'Pistole 9mm' },
+    revolver: { icon: '🔫', name: 'Revolver .38', plural: 'Revolver .38' },
+    rifle: { icon: '🔫', name: 'Fucile compatto', plural: 'Fucili compatti' }
   };
   // Il tool "Corpo a corpo / Trasporto" vive sempre nello slot 1 e non si può togliere.
   function ensureToolSlot() {
@@ -2735,11 +2839,16 @@
     if (kind === 'weed') return MAX_WEED;
     if (kind === 'joint') return JOINT_CAP;
     if (kind === 'phone') return 1;
+    if (WEAPON_BY_KIND[kind]) return 1;
     return 0;
   }
   function invLabel(kind, n) {
     const info = INV_INFO[kind];
     if (!info) return 'Oggetto';
+    if (WEAPON_BY_KIND[kind]) {
+      const gs = gunState(kind);
+      return info.name + (gs ? ' (' + gs.mag + '/' + gs.reserve + ')' : '');
+    }
     if (kind === 'ecig') return 'E-cig (' + n + '/' + ECIG_PUFFS + ' tiri)';
     if (n === 1) return info.name;
     return info.plural + ' x' + n;
@@ -2796,13 +2905,21 @@
     for (let i = 0; i < slots.length; i++) {
       const el = slots[i], it = S.inv[i] || null;
       const locked = invIsLockedIndex(i);
+      const wdef = it ? WEAPON_BY_KIND[it.kind] : null;
       el.classList.toggle('sel', i === S.invSel);
       el.classList.toggle('empty', !it);
       el.classList.toggle('locked', locked);
+      el.classList.toggle('weapon', !!wdef);
       if (it) {
         const info = INV_INFO[it.kind] || { icon: '?', name: 'Oggetto' };
-        el.setAttribute('aria-label', 'Slot ' + (i + 1) + ': ' + info.name + (locked ? ' (bloccato)' : ' x' + it.n));
-        const numTxt = it.kind === 'ecig' ? it.n + '/' + ECIG_PUFFS : 'x' + it.n;
+        let aria = 'Slot ' + (i + 1) + ': ' + info.name + (locked ? ' (bloccato)' : ' x' + it.n);
+        let numTxt = it.kind === 'ecig' ? it.n + '/' + ECIG_PUFFS : 'x' + it.n;
+        if (wdef) {
+          const gs = gunState(it.kind);
+          numTxt = gs ? gs.mag + '/' + gs.reserve : '0/0';
+          aria = 'Slot ' + (i + 1) + ': ' + info.name + ', caricatore ' + (gs ? gs.mag : 0) + ', riserva ' + (gs ? gs.reserve : 0);
+        }
+        el.setAttribute('aria-label', aria);
         el.innerHTML = '<span class="hslot-key">' + (i + 1) + '</span><span class="hslot-ico" aria-hidden="true">' + info.icon + '</span>' +
           (locked ? '<span class="hslot-lock" aria-hidden="true">🔒</span>' : '<span class="hslot-n">' + numTxt + '</span>');
       } else {
@@ -2828,19 +2945,22 @@
         toolHint.innerHTML = '<b>Corpo a corpo</b> · <kbd>LMB</kbd> Pugno · <kbd>Q</kbd> Calcio sx · <kbd>R</kbd> Destro · <kbd>G</kbd> ' + (carrying ? 'Rilascia' : 'Trasporta');
       }
     }
-    setOpenKeyLabel($('openBtnQ'), 'Q', tool ? 'Calcio sinistro' : 'Usa oggetto');
-    setOpenKeyLabel($('openBtnR'), 'R', tool ? 'Colpo destro' : 'Rolla');
+    const wdef = selectedWeapon();
+    setOpenKeyLabel($('openBtnQ'), 'Q', wdef ? 'Spara' : (tool ? 'Calcio sinistro' : 'Usa oggetto'));
+    setOpenKeyLabel($('openBtnR'), 'R', wdef ? 'Ricarica' : (tool ? 'Colpo destro' : 'Rolla'));
     setOpenKeyLabel($('openBtnG'), 'G', tool ? (carrying ? 'Rilascia corpo' : 'Trasporta svenuto') : 'Fuma canna');
-    setOpenKeyLabel($('openBtnF'), 'F', tool ? 'Pugno (anche LMB)' : 'Pugno');
+    setOpenKeyLabel($('openBtnF'), 'F', tool || wdef ? 'Pugno (anche LMB)' : 'Pugno');
   }
   function selectSlot3D(i) {
     if (!S.active || i < 0 || i >= INV_SIZE) return;
     ensureToolSlot();
     const wasTool = isToolActive();
+    if (S.reload && S.invSel !== i) S.reload = null;
     S.invSel = i;
     if (wasTool && !isToolActive() && S.carriedNpc) releaseCarried3D(S.carriedNpc, false, true);
     renderHotbar3D();
     updateToolUi3D();
+    updateAmmoUi();
     S.target = computeTarget3D(); updatePrompt3D();
     if (window.sfx) window.sfx('click');
   }
@@ -2929,7 +3049,7 @@
   }
   function useSlot3D() {
     if (!S.active || S.state !== 'play' || S.pendingWin > 0) return;
-    if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen || S.elecOpen || S.phoneOpen || S.unboxing) return;
+    if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen || S.elecOpen || S.phoneOpen || S.unboxing || S.shadyOpen) return;
     ensureToolSlot();
     const it = S.inv[S.invSel];
     if (!it) {
@@ -2942,6 +3062,7 @@
       if (window.sfx) window.sfx('deny');
       return;
     }
+    if (WEAPON_BY_KIND[it.kind]) { fireWeapon3D(); return; }
     if (it.kind === 'phone') { openPhone3D(false); return; }
     if (it.kind === 'sig') { smoke3D('cig'); return; }
     if (it.kind === 'ecig') { vape3D(); return; }
@@ -2966,7 +3087,7 @@
   }
   function dropSlot3D() {
     if (!S.active || S.state !== 'play' || S.pendingWin > 0) return;
-    if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen) return;
+    if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen || S.shadyOpen) return;
     if (S.roll || S.koTimer > 0) return;
     ensureToolSlot();
     if (invIsLockedIndex(S.invSel)) {
@@ -2977,6 +3098,11 @@
     const it = S.inv[S.invSel];
     if (!it) {
       toast3d('Nessun oggetto da posare in questo slot.', 'info', 2000);
+      if (window.sfx) window.sfx('deny');
+      return;
+    }
+    if (WEAPON_BY_KIND[it.kind]) {
+      toast3d('Le armi non si posano a terra: restano nello zaino.', 'warn', 2200);
       if (window.sfx) window.sfx('deny');
       return;
     }
@@ -3004,7 +3130,13 @@
     if (open) {
       for (let i = 0; i < JOINT_CAP; i++) html += '<span class="bag' + (i < S.joints ? '' : ' empty') + '"></span>';
       bags3d.innerHTML = html;
-      if (inv3d) inv3d.textContent = 'Erba x' + invCount('weed') + ' · Canne ' + S.joints + '/' + JOINT_CAP;
+      let gunTxt = '';
+      for (let i = 0; i < WEAPONS.length; i++) {
+        const gd = WEAPONS[i];
+        if (invCount(gd.id) > 0) { const gs = gunState(gd.id); if (gs) gunTxt += ' · ' + gd.short + ' ' + gs.mag + '/' + gs.reserve; }
+      }
+      if (inv3d) inv3d.textContent = 'Erba x' + invCount('weed') + ' · Canne ' + S.joints + '/' + JOINT_CAP + gunTxt;
+      updateAmmoUi();
       let near = 0;
       for (let i = 0; i < S.npcs.length; i++) if (S.npcs[i].state === 'walk' || S.npcs[i].state === 'angry') near++;
       if (S.inSchool) for (let i = 0; i < schoolBuyers.length; i++) if (schoolBuyers[i].state === 'idle') near++;
@@ -3063,6 +3195,7 @@
       else if (x > -17.2 && x < -2.2 && z > -0.2 && z < 7.8) { name = 'Parco'; sub = 'Omar vende erba vicino alla panchina'; safe = true; }
       else if (Math.hypot(x - SHOP.frontX, z - SHOP.z) < 3.4) { name = 'Shop 24H'; sub = 'Sigarette, pacchetti ed energetiche'; safe = true; }
       else if (Math.hypot(x - ELECTRO.spot.x, z - ELECTRO.spot.z) < 3.6) { name = 'ElettroPiù'; sub = 'Smartphone €100 con app incluse'; safe = true; }
+      else if (Math.hypot(x - SHADY.x, z - SHADY.z) < 4.2) { name = 'Angolo nascosto'; sub = 'Tizio losco: armi e munizioni'; safe = false; }
       else if (z > -7.4 && z < -0.2) { name = 'Strada'; sub = 'Attraversa sulle strisce'; }
       else { name = 'Marciapiede'; sub = 'Cerca passanti e vendi le canne'; safe = true; }
     } else if (S.phase === 'buy') {
@@ -3083,7 +3216,7 @@
 
   function computeTarget3D() {
     if (!S.active || S.state !== 'play' || S.pendingWin > 0) return null;
-    if (S.autoOpen || S.phoneOpen || S.unboxing) return null;
+    if (S.autoOpen || S.phoneOpen || S.unboxing || S.shadyOpen || S.elecOpen || S.shopOpen) return null;
     if (S.driving) return (S.car && Math.hypot(S.car.vx, S.car.vz) <= 2.2) ? { type: 'carExit' } : { type: 'carExitSlow' };
     if (S.inSchool) {
       if (S.storageOpen || S.sleepT > 0) return null;
@@ -3122,6 +3255,7 @@
       if (atAuto) return { type: 'autosalone' };
       if (Math.hypot(pino.x - SHOP.frontX, pino.z - SHOP.z) < SHOP.radius && pino.x < 15.2) return { type: 'shop' };
       if (Math.hypot(pino.x - ELECTRO.spot.x, pino.z - ELECTRO.spot.z) < ELECTRO.spot.r) return { type: 'shopElec' };
+      if (Math.hypot(pino.x - SHADY.x, pino.z - SHADY.z) < SHADY.r) return { type: 'shady' };
       const dO = Math.hypot(pino.x - SUPPLIER.x, pino.z - SUPPLIER.z);
       if (dO < 2.25) return { type: 'buyWeed' };
       if (S.joints > 0) {
@@ -3238,6 +3372,9 @@
         const havePhone = invCount('phone') > 0;
         key = 'shopElec';
         html = '<kbd>E</kbd><span class="prompt-text"><span class="prompt-label">ElettroPiù · negozio di elettronica</span><span class="prompt-sub">' + (havePhone ? 'Hai già lo smartphone' : 'Smartphone €' + ELECTRO.phonePrice + ' · Fotocamera, Note, Mappe, Musica') + '</span></span>';
+      } else if (tgt.type === 'shady') {
+        key = 'shady';
+        html = '<kbd>E</kbd><span class="prompt-text"><span class="prompt-label">Tizio losco · armi e munizioni</span><span class="prompt-sub">Pistola €30 · Revolver €45 · Fucile €65 · colpi solo qui</span></span>';
       } else if (tgt.type === 'smokeHint') {
         key = 'smokeHint|' + S.joints + '|' + (isToolActive() ? 'tool' : 'free');
         html = isToolActive()
@@ -3394,7 +3531,10 @@
   function refreshNpcTag(c) {
     if (!c.tagEl) return;
     let cls = 'tag3d customer is-hidden', html;
-    if (c.state === 'angry') {
+    if (c.state === 'dead') {
+      cls = 'tag3d down is-hidden';
+      html = '<span class="tag-who">💀 ' + c.name + ' · eliminato</span>';
+    } else if (c.state === 'angry') {
       cls = 'tag3d customer angry is-hidden';
       html = '<span class="tag-who">' + c.name + '</span><span class="price">HP ' + Math.max(0, c.hp) + '</span><span class="tag-star">!</span>';
     } else if (c.state === 'down') {
@@ -3564,6 +3704,15 @@
         } else c.root.rotation.z = 0;
         c.root.position.set(c.x, c.person.baseY, c.z);
         c.root.rotation.y = c.yaw;
+      } else if (c.state === 'dead') {
+        c.deadT -= dt;
+        const k = 1 - Math.exp(-10 * dt);
+        c.root.rotation.x = lerp(c.root.rotation.x, -1.5, k);
+        c.root.rotation.z = lerp(c.root.rotation.z, 0, k);
+        c.root.rotation.y = c.yaw;
+        c.root.position.y = lerp(c.root.position.y, c.person.baseY + 0.24, k);
+        c.root.position.x = c.x; c.root.position.z = c.z;
+        if (c.deadT <= 0) { removeNpc3D(c); updateHud3D(); continue; }
       } else if (c.state === 'down') {
         // Timer di svenimento in tempo di gioco (15s). In pausa non scorre.
         c.downT -= dt;
@@ -3636,6 +3785,8 @@
     if (rollProp) rollProp.visible = false;
     stopSmoking3D();
     closeShop3D();
+    S.reload = null; S.shot = null;
+    hideShotFx3D();
     S.wanted = 0; S.chased = false; S.alertT = 0;
     const fine = Math.min(S.money, 12);
     S.money -= fine;
@@ -3656,7 +3807,7 @@
 
   /* ---------- SMISTAMENTO CONTROLLI (slot 1 attivo = tool corpo a corpo/trasporto) ---------- */
   function actionQ3D() { if (isToolActive()) kickLeft3D(); else useSlot3D(); }
-  function actionR3D() { if (isToolActive()) rightStrike3D(); else roll3D(); }
+  function actionR3D() { if (isToolActive()) rightStrike3D(); else if (selectedWeapon()) reloadWeapon3D(); else roll3D(); }
   function actionG3D() { if (isToolActive()) carryToggle3D(); else smoke3D('joint'); }
   // Tasto grande Azione su mobile: usa l'oggetto selezionato (sigaretta, canna,
   // e-cig, energetica, erba) oppure fa l'azione E (compra, vendi, entra, rolla se hai erba...).
@@ -3677,7 +3828,7 @@
       if (window.sfx) window.sfx('deny');
       return;
     }
-    if (S.roll || S.koTimer > 0 || S.punch || S.shopOpen || S.storageOpen || S.sleepT > 0) return;
+    if (S.roll || S.koTimer > 0 || S.punch || S.shopOpen || S.storageOpen || S.sleepT > 0 || S.shot || S.reload) return;
     if (S.smoke && S.smoke.t < SMOKE_ANIM_DUR) return;
     if (S.vape && S.vape.t < 0.75) return;
     S.punch = { t: 0, hitDone: false, side: Math.random() < 0.5 ? -1 : 1, type: type || 'punch' };
@@ -4213,6 +4364,7 @@
     if (invCount('phone') <= 0) return;
     if (S.shopOpen) closeShop3D();
     if (S.elecOpen) closeElec3D();
+    if (S.shadyOpen) closeShady3D();
     if (S.storageOpen) closeStorage3D();
     S.phoneOpen = true;
     input.clear();
@@ -4370,6 +4522,7 @@
     dot(SUPPLIER.x, SUPPLIER.z, '#8ff0b2');
     dot(SHOP.frontX, SHOP.z, '#ffab6b');
     dot(ELECTRO.spot.x, ELECTRO.spot.z, '#7de3ff', 3.8);
+    dot(SHADY.x, SHADY.z, '#ff9a5c', 3.8);
     dot(AUTOSALONE.spot.x, AUTOSALONE.z, '#8fd6ff');
     dot(HOME3_DOOR.x, HOME3_DOOR.z, '#f3efe6');
     dot(SCH3_DOOR.x, SCH3_DOOR.z, '#ffe26b');
@@ -4465,6 +4618,7 @@
           '<span><i style="background:#7de3ff"></i>ElettroPiù</span>' +
           '<span><i style="background:#ffab6b"></i>Shop 24H</span>' +
           '<span><i style="background:#8ff0b2"></i>Omar</span>' +
+          '<span><i style="background:#ff9a5c"></i>Tizio losco</span>' +
           '<span><i style="background:#8fd6ff"></i>Autosalone</span>' +
         '</div>' +
       '</div>';
@@ -4489,6 +4643,424 @@
     }
     phoneView.innerHTML = html;
     if (app === 'maps') drawPhoneMap();
+  }
+
+  /* ---------- OPEN WORLD: TIZIO LOSCO, ARMI E MUNIZIONI ---------- */
+  function weaponDef(kind) { return WEAPON_BY_KIND[kind] || null; }
+  function gunState(kind) {
+    if (!S.guns) S.guns = {};
+    if (!S.guns[kind]) S.guns[kind] = { mag: 0, reserve: 0 };
+    return S.guns[kind];
+  }
+  function selectedWeapon() {
+    if (!S.active || S.mode !== 'open') return null;
+    ensureToolSlot();
+    const it = S.inv[S.invSel];
+    return it ? weaponDef(it.kind) : null;
+  }
+  function ammoPackLeft(d) { return S.shadyStock && S.shadyStock[d.id] != null ? S.shadyStock[d.id] : 0; }
+
+  let lastAmmoKey = '';
+  function updateAmmoUi() {
+    if (!ammo3d) return;
+    const open = S.active && S.mode === 'open' && S.state === 'play';
+    const def = open ? selectedWeapon() : null;
+    if (!def) {
+      ammo3d.classList.add('hidden');
+      lastAmmoKey = '';
+      return;
+    }
+    const gs = gunState(def.id);
+    const reloading = !!(S.reload && S.reload.kind === def.id);
+    const key = def.id + '|' + gs.mag + '|' + gs.reserve + '|' + (reloading ? 'r' : '');
+    ammo3d.classList.remove('hidden');
+    if (key === lastAmmoKey) return;
+    lastAmmoKey = key;
+    ammo3d.classList.toggle('empty', gs.mag <= 0);
+    ammo3d.classList.toggle('reloading', reloading);
+    let hint;
+    if (reloading) hint = 'Ricarica…';
+    else if (gs.mag <= 0) hint = gs.reserve > 0 ? 'Premi R per ricaricare' : 'Senza colpi: compra dal tizio losco';
+    else hint = 'Q / LMB spara · R ricarica';
+    ammo3d.innerHTML = '<span class="ammo-ico" aria-hidden="true">' + def.icon + '</span>' +
+      '<span class="ammo-main"><strong>' + def.name + '</strong>' +
+      '<small>Caricatore <b>' + gs.mag + '</b> · Riserva <b>' + gs.reserve + '</b></small></span>' +
+      '<span class="ammo-hint">' + hint + '</span>';
+  }
+
+  function renderShady3D() {
+    if (shadyCash) shadyCash.textContent = 'Portafoglio: €' + S.money;
+    if (!shadyBody) return;
+    let html = '';
+    for (let i = 0; i < WEAPONS.length; i++) {
+      const d = WEAPONS[i];
+      const owned = invCount(d.id) > 0;
+      const gs = owned ? gunState(d.id) : null;
+      const poor = !owned && S.money < d.price;
+      const btn = owned ? 'Tuo' : (poor ? 'Ti servono €' + (d.price - S.money) : '€' + d.price);
+      const sub = owned
+        ? 'Caricatore ' + gs.mag + '/' + d.mag + ' · riserva ' + gs.reserve + '/' + d.reserveMax
+        : d.desc + ' · caricatore ' + d.mag + ' · riserva iniziale ' + d.initReserve;
+      html += '<button class="shady-item' + (owned ? ' owned' : '') + (poor ? ' poor' : '') + '" type="button" data-shady="' + d.id + '"' + (owned ? ' disabled' : '') + '>' +
+        '<span class="shop-ico">' + d.icon + '</span>' +
+        '<span class="shop-info"><strong>' + d.name + '</strong><small>' + sub + '</small></span>' +
+        '<b>' + btn + '</b></button>';
+    }
+    html += '<p class="shady-sep">Munizioni (solo dal tizio losco)</p>';
+    for (let i = 0; i < WEAPONS.length; i++) {
+      const d = WEAPONS[i];
+      const owned = invCount(d.id) > 0;
+      const gs = owned ? gunState(d.id) : null;
+      const stock = ammoPackLeft(d);
+      const full = owned && gs.reserve + d.pack > d.reserveMax;
+      const poor = S.money < d.packPrice;
+      let btn, cls = 'shady-item', dis = '';
+      if (!owned) { btn = 'Prima l\'arma'; cls += ' soldout'; dis = ' disabled'; }
+      else if (stock <= 0) { btn = 'Esaurito'; cls += ' soldout'; dis = ' disabled'; }
+      else if (full) { btn = 'Riserva piena'; cls += ' soldout'; dis = ' disabled'; }
+      else if (poor) { btn = 'Ti servono €' + (d.packPrice - S.money); cls += ' poor'; }
+      else btn = '€' + d.packPrice;
+      const sub = owned
+        ? '+' + d.pack + ' colpi · riserva ' + gs.reserve + '/' + d.reserveMax + ' · pacchetti rimasti ' + stock
+        : '+' + d.pack + ' colpi per il ' + d.short + ' · prima compra l\'arma';
+      html += '<button class="' + cls + '" type="button" data-shady="ammo:' + d.id + '"' + dis + '>' +
+        '<span class="shop-ico">🧨</span>' +
+        '<span class="shop-info"><strong>Colpi ' + d.short + ' x' + d.pack + '</strong><small>' + sub + '</small></span>' +
+        '<b>' + btn + '</b></button>';
+    }
+    shadyBody.innerHTML = html;
+  }
+
+  function updateShadyUi() {
+    if (shadyCash) shadyCash.textContent = 'Portafoglio: €' + S.money;
+    renderShady3D();
+  }
+
+  function pulseShadyItem3D(id, ok) {
+    if (!shadyBody) return;
+    const b = shadyBody.querySelector('.shady-item[data-shady="' + id + '"]');
+    if (!b) return;
+    b.classList.remove('bought', 'denied');
+    void b.offsetWidth;
+    b.classList.add(ok ? 'bought' : 'denied');
+    setTimeout(() => b.classList.remove('bought', 'denied'), 650);
+  }
+
+  function openShady3D() {
+    if (S.mode !== 'open' || S.state !== 'play') return;
+    if (S.roll || S.koTimer > 0 || S.driving || S.autoOpen || S.elecOpen || S.shopOpen || S.storageOpen || S.shadyOpen || S.phoneOpen || S.unboxing) return;
+    S.shadyOpen = true;
+    input.clear();
+    releasePointerLock();
+    S.target = null;
+    hidePrompt3D();
+    updateShadyUi();
+    if (shadyModal) shadyModal.classList.remove('hidden');
+    if (window.sfx) window.sfx('click');
+  }
+
+  function closeShady3D() {
+    if (!S.shadyOpen) return;
+    S.shadyOpen = false;
+    if (shadyModal) shadyModal.classList.add('hidden');
+    if (S.active && S.state === 'play') { S.target = computeTarget3D(); updatePrompt3D(); }
+  }
+
+  function buyShady3D(item) {
+    if (!S.shadyOpen || S.mode !== 'open' || S.state !== 'play' || !item) return;
+    if (item.indexOf('ammo:') === 0) {
+      const kind = item.slice(5);
+      const d = weaponDef(kind);
+      if (!d) return;
+      if (invCount(d.id) <= 0) {
+        toast3d('Prima compra ' + d.name + ': i colpi da soli non servono.', 'info', 2200);
+        pulseShadyItem3D(item, false); if (window.sfx) window.sfx('deny');
+        updateShadyUi(); return;
+      }
+      const gs = gunState(d.id);
+      const stock = ammoPackLeft(d);
+      if (stock <= 0) {
+        toast3d('Munizioni esaurite: il tizio losco non ha altri colpi per la ' + d.name + '.', 'warn', 2600);
+        pulseShadyItem3D(item, false); if (window.sfx) window.sfx('deny');
+        updateShadyUi(); return;
+      }
+      if (gs.reserve + d.pack > d.reserveMax) {
+        toast3d('Riserva piena: massimo ' + d.reserveMax + ' colpi per la ' + d.name + '.', 'warn', 2400);
+        pulseShadyItem3D(item, false); if (window.sfx) window.sfx('deny');
+        updateShadyUi(); return;
+      }
+      if (S.money < d.packPrice) {
+        toast3d('Ti servono €' + d.packPrice + ' per ' + d.pack + ' colpi di ' + d.name + '.', 'warn', 2200);
+        pulseShadyItem3D(item, false); if (window.sfx) window.sfx('deny');
+        updateShadyUi(); return;
+      }
+      S.money -= d.packPrice;
+      gs.reserve += d.pack;
+      S.shadyStock[d.id] = stock - 1;
+      if (window.sfx) window.sfx('sale');
+      float3d(SHADY.x, 2.2, SHADY.z, '-€' + d.packPrice + ' · +' + d.pack + ' colpi', '#ffb46b');
+      toast3d('Comprato: +' + d.pack + ' colpi ' + d.short + ' (€' + d.packPrice + '). Riserva ' + gs.reserve + '/' + d.reserveMax + '. Pacchetti rimasti: ' + (stock - 1) + '.', 'good', 3200);
+      updateHud3D(); updateShadyUi();
+      pulseShadyItem3D(item, true);
+      return;
+    }
+    const d = weaponDef(item);
+    if (!d) return;
+    if (invCount(d.id) > 0) {
+      toast3d('Hai già ' + d.name + ' nello zaino.', 'info', 2000);
+      pulseShadyItem3D(item, false); if (window.sfx) window.sfx('deny');
+      return;
+    }
+    if (!invCanAdd(d.id, 1)) {
+      toast3d('Zaino pieno: posa qualcosa a terra con X per liberare uno slot.', 'warn', 2600);
+      pulseShadyItem3D(item, false); if (window.sfx) window.sfx('deny');
+      return;
+    }
+    if (S.money < d.price) {
+      toast3d('Ti servono €' + d.price + ' per ' + d.name + '. Ti mancano €' + (d.price - S.money) + '.', 'warn', 2400);
+      pulseShadyItem3D(item, false); if (window.sfx) window.sfx('deny');
+      return;
+    }
+    S.money -= d.price;
+    invAdd(d.id, 1);
+    S.guns[d.id] = { mag: d.mag, reserve: d.initReserve };
+    if (window.sfx) window.sfx('sale');
+    float3d(SHADY.x, 2.25, SHADY.z, '-€' + d.price + ' · ' + d.name, '#ffb46b');
+    toast3d('Comprato: ' + d.name + ' (€' + d.price + ', ' + d.mag + '+' + d.initReserve + ' colpi). Nello zaino: scegli lo slot con 1-5, spara con Q o LMB, ricarica con R. I colpi si comprano solo dal tizio losco.', 'good', 4200);
+    updateHud3D(); updateShadyUi();
+    pulseShadyItem3D(item, true);
+  }
+
+  /* ---------- ARMI: RICARICA, MIRA, SPARO, TRACCIANTE, ELIMINAZIONE ---------- */
+  function reloadWeapon3D() {
+    if (!S.active || S.state !== 'play' || S.mode !== 'open' || S.pendingWin > 0) return;
+    if (S.inHome || S.inSchool) return;
+    if (S.driving || S.roll || S.koTimer > 0 || S.punch || S.shot || S.reload) return;
+    if (S.shopOpen || S.storageOpen || S.autoOpen || S.elecOpen || S.shadyOpen || S.phoneOpen || S.unboxing || S.sleepT > 0) return;
+    const d = selectedWeapon();
+    if (!d) return;
+    const gs = gunState(d.id);
+    if (gs.mag >= d.mag) {
+      toast3d('Caricatore pieno (' + gs.mag + '/' + d.mag + ').', 'info', 1600);
+      if (window.sfx) window.sfx('deny');
+      return;
+    }
+    if (gs.reserve <= 0) {
+      toast3d('Nessun colpo in riserva: i colpi si comprano solo dal tizio losco.', 'warn', 2600);
+      if (window.sfx) window.sfx('deny');
+      return;
+    }
+    S.reload = { t: 0, dur: d.reload, kind: d.id };
+    if (window.sfx) window.sfx('reload');
+    updateAmmoUi();
+  }
+
+  function finishReload3D() {
+    const q = S.reload;
+    if (!q) return;
+    S.reload = null;
+    const d = weaponDef(q.kind);
+    const gs = gunState(q.kind);
+    if (d && gs) {
+      const need = Math.min(d.mag - gs.mag, gs.reserve);
+      if (need > 0) { gs.mag += need; gs.reserve -= need; }
+      float3d(pino.x, 2.06, pino.z, 'Ricarica · ' + gs.mag + '/' + gs.reserve, '#8fe6ff');
+      if (window.sfx) window.sfx('restock');
+    }
+    updateHud3D();
+    updateAmmoUi();
+  }
+
+  function ensureShotFx() {
+    if (shotFx || !scene) return;
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(new Float32Array(6), 3));
+    const mat = new T.LineBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.9, depthWrite: false });
+    const line = new T.Line(geo, mat);
+    line.frustumCulled = false; line.visible = false; scene.add(line);
+    const flashMat = new T.SpriteMaterial({ map: texSmokePuff(), transparent: true, opacity: 0, depthWrite: false, color: 0xfff0b0, blending: T.AdditiveBlending });
+    const flash = new T.Sprite(flashMat);
+    flash.visible = false; flash.frustumCulled = false; flash.scale.setScalar(0.45); scene.add(flash);
+    const light = new T.PointLight(0xffd27a, 0, 7, 2); scene.add(light);
+    shotFx = { line: line, mat: mat, flash: flash, flashMat: flashMat, light: light, t: 0, dur: 0.14 };
+  }
+  function hideShotFx3D() {
+    if (!shotFx) return;
+    shotFx.t = 0;
+    shotFx.line.visible = false; shotFx.flash.visible = false; shotFx.light.intensity = 0;
+  }
+  function spawnShotFx3D(x0, y0, z0, x1, y1, z1, d) {
+    ensureShotFx();
+    if (!shotFx) return;
+    const pos = shotFx.line.geometry.attributes.position;
+    pos.setXYZ(0, x0, y0, z0);
+    pos.setXYZ(1, x1, y1, z1);
+    pos.needsUpdate = true;
+    shotFx.line.geometry.computeBoundingSphere();
+    const col = d && d.tracer != null ? d.tracer : 0xfff0b0;
+    shotFx.mat.color.setHex(col); shotFx.mat.opacity = 0.9;
+    shotFx.line.visible = true;
+    shotFx.flash.position.set(x0, y0, z0);
+    shotFx.flashMat.color.setHex(col); shotFx.flashMat.opacity = 1;
+    shotFx.flash.scale.setScalar(0.45); shotFx.flash.visible = true;
+    shotFx.light.position.set(x0, y0, z0); shotFx.light.color.setHex(col); shotFx.light.intensity = 3.2;
+    shotFx.t = 0.14; shotFx.dur = 0.14;
+  }
+  function updateShotFx3D(dt) {
+    if (!shotFx || shotFx.t <= 0) return;
+    shotFx.t -= dt;
+    if (shotFx.t <= 0) { hideShotFx3D(); return; }
+    const k = clamp(shotFx.t / shotFx.dur, 0, 1);
+    shotFx.mat.opacity = k * 0.9;
+    shotFx.flashMat.opacity = k;
+    shotFx.light.intensity = 3.2 * k;
+    shotFx.flash.scale.setScalar(0.45 + (1 - k) * 0.55);
+  }
+
+  function lineClear3D(x0, z0, x1, z1) {
+    const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz);
+    if (d < 0.8) return true;
+    const steps = Math.ceil(d / 0.45);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (t * d < 0.7 || (1 - t) * d < 0.55) continue;
+      if (blocked3D(x0 + dx * t, z0 + dz * t, false, false)) return false;
+    }
+    return true;
+  }
+  function traceEnd3D(x0, z0, fx, fz, range) {
+    for (let d = 1.2; d <= range; d += 0.5) {
+      if (blocked3D(x0 + fx * d, z0 + fz * d, false, false)) return Math.max(0.8, d - 0.5);
+    }
+    return range;
+  }
+
+  function fireWeapon3D() {
+    if (!S.active || S.state !== 'play' || S.mode !== 'open' || S.pendingWin > 0) return;
+    if (S.driving || S.roll || S.koTimer > 0 || S.punch || S.reload || S.shot || S.fireCd > 0) return;
+    if (S.shopOpen || S.storageOpen || S.autoOpen || S.elecOpen || S.shadyOpen || S.phoneOpen || S.unboxing || S.sleepT > 0) return;
+    const def = selectedWeapon();
+    if (!def) return;
+    if (S.inHome || S.inSchool) {
+      toast3d('Qui dentro non si spara: esci in strada.', 'info', 2000);
+      return;
+    }
+    if (S.smoke && S.smoke.t < SMOKE_ANIM_DUR) return;
+    if (S.vape && S.vape.t < 0.75) return;
+    const gs = gunState(def.id);
+    if (gs.mag <= 0) {
+      if (window.sfx) window.sfx('empty');
+      float3d(pino.x, 2.05, pino.z, 'CLIC · vuoto', '#ffab6b');
+      toast3d(gs.reserve > 0 ? 'Caricatore vuoto: premi R per ricaricare (' + gs.reserve + ' colpi in riserva).' : 'Caricatore vuoto e nessuna riserva: i colpi si comprano solo dal tizio losco.', 'warn', 2600);
+      S.fireCd = 0.25;
+      updateAmmoUi();
+      return;
+    }
+    gs.mag -= 1;
+    S.fireCd = def.cooldown;
+    S.shot = { t: 0, dur: 0.26, def: def };
+    if (window.sfx) window.sfx(def.sfx);
+    const fx = Math.sin(pino.yaw), fz = Math.cos(pino.yaw);
+    let best = null, bd = 1e9;
+    for (let i = 0; i < S.npcs.length; i++) {
+      const c = S.npcs[i];
+      if (!c || c.state === 'down' || c.state === 'dead') continue;
+      const dx = c.x - pino.x, dz = c.z - pino.z, d = Math.hypot(dx, dz);
+      if (d < 0.25 || d > def.range) continue;
+      const dot = (dx * fx + dz * fz) / d;
+      const cone = d < 4.5 ? 0.82 : 0.95;
+      if (dot < cone) continue;
+      if (d < bd && lineClear3D(pino.x, pino.z, c.x, c.z)) { bd = d; best = c; }
+    }
+    const endD = best ? bd : traceEnd3D(pino.x, pino.z, fx, fz, def.range);
+    let mx, my, mz;
+    if (isFirstPersonNow() && camera) {
+      const pitch = S.fpPitch || 0, cp = Math.cos(pitch);
+      mx = camera.position.x + fx * cp * 0.6 + fz * 0.14;
+      my = camera.position.y + Math.sin(pitch) * 0.6 - 0.14;
+      mz = camera.position.z + fz * cp * 0.6 - fx * 0.14;
+    } else {
+      mx = pino.x + fx * 0.55 + fz * 0.24; my = 1.44; mz = pino.z + fz * 0.55 - fx * 0.24;
+    }
+    const ex = (best ? best.x : pino.x + fx * endD);
+    const ez = (best ? best.z : pino.z + fz * endD);
+    const ey = best ? 1.22 : 1.32;
+    spawnShotFx3D(mx, my, mz, ex, ey, ez, def);
+    updateHud3D();
+    updateAmmoUi();
+    if (best) killNpcByShot3D(best, def);
+    S.target = computeTarget3D(); updatePrompt3D();
+  }
+
+  function killNpcByShot3D(c, def) {
+    if (!c || c.state === 'dead') return;
+    c.hp = 0;
+    c.state = 'dead'; c.deadT = 40; c.deadSec = -1; c.carried = false; c.hitT = 0; c.attackCd = 0; c.angryT = 0;
+    const dx = c.x - pino.x, dz = c.z - pino.z, d = Math.hypot(dx, dz) || 1;
+    const nx = c.x + dx / d * 0.45, nz = c.z + dz / d * 0.45;
+    if (!blocked3D(nx, nz)) { c.x = nx; c.z = nz; }
+    S.kills += 1;
+    float3d(c.x, 2.0, c.z, '💀 ELIMINATO', '#ff7a6b');
+    if (window.sfx) window.sfx('hit');
+    toast3d('Colpo a segno: ' + c.name + ' è eliminato. I passanti scappano e la polizia è in allerta!', 'warn', 3000);
+    if (window.GameMeta) window.GameMeta.unlock('ko1');
+    for (let i = 0; i < S.npcs.length; i++) {
+      const o = S.npcs[i];
+      if (o !== c && o.state === 'walk' && Math.hypot(o.x - c.x, o.z - c.z) < 9 && Math.random() < 0.9) {
+        o.state = 'flee'; o.fleeT = 3.4; refreshNpcTag(o);
+      }
+    }
+    alertPolice(100, c.x, c.z, 32);
+    refreshNpcTag(c);
+    updateHud3D();
+  }
+
+  function updateGuns3D(dt) {
+    if (S.fireCd > 0) S.fireCd -= dt;
+    updateShotFx3D(dt);
+    if (S.shopOpen || S.storageOpen || S.autoOpen || S.elecOpen || S.shadyOpen || S.phoneOpen || S.unboxing || S.sleepT > 0) {
+      S.reload = null;
+      return;
+    }
+    if (S.reload) {
+      if (S.koTimer > 0 || S.roll || S.driving) {
+        S.reload = null;
+      } else {
+        const q = S.reload; q.t += dt;
+        const k = 1 - Math.exp(-12 * dt);
+        pino.rightArm.rotation.x = lerp(pino.rightArm.rotation.x, -0.85, k);
+        pino.rightArm.rotation.y = lerp(pino.rightArm.rotation.y, 0, k);
+        pino.rightArm.rotation.z = lerp(pino.rightArm.rotation.z, 0.42, k);
+        pino.leftArm.rotation.x = lerp(pino.leftArm.rotation.x, -0.7, k);
+        pino.leftArm.rotation.z = lerp(pino.leftArm.rotation.z, -0.5, k);
+        if (q.t >= q.dur) finishReload3D();
+        return;
+      }
+    }
+    if (S.shot) {
+      const q = S.shot; q.t += dt;
+      const d = q.def; const ph = clamp(q.t / q.dur, 0, 1);
+      const kick = Math.sin(Math.PI * Math.min(1, ph * 1.3));
+      pino.rightArm.rotation.x = -1.48 + (0.34 + 0.18 * d.recoil) * kick;
+      pino.rightArm.rotation.y = -0.08;
+      pino.rightArm.rotation.z = 0.12;
+      pino.leftArm.rotation.x = -1.05 + 0.2 * kick;
+      pino.leftArm.rotation.z = -0.32;
+      if (ph >= 1) S.shot = null;
+      return;
+    }
+    const d = selectedWeapon();
+    if (!d) return;
+    if (S.koTimer > 0 || S.roll || S.driving || S.punch) return;
+    if (S.smoke && S.smoke.t < SMOKE_ANIM_DUR) return;
+    if (S.vape && S.vape.t < 0.75) return;
+    const k = 1 - Math.exp(-12 * dt);
+    const rifle = d.id === 'rifle';
+    pino.rightArm.rotation.x = lerp(pino.rightArm.rotation.x, rifle ? -1.32 : -1.42, k);
+    pino.rightArm.rotation.y = lerp(pino.rightArm.rotation.y, rifle ? -0.22 : -0.08, k);
+    pino.rightArm.rotation.z = lerp(pino.rightArm.rotation.z, 0.14, k);
+    pino.leftArm.rotation.x = lerp(pino.leftArm.rotation.x, -1.2, k);
+    pino.leftArm.rotation.z = lerp(pino.leftArm.rotation.z, -0.34, k);
   }
 
   /* ---------- OPEN WORLD: FUMO (CANNA E SIGARETTA) ---------- */
@@ -4963,6 +5535,7 @@
     animatePerson(dealer, dt, false);
     if (clerk) animatePerson(clerk, dt, false);
     if (autoSeller) animatePerson(autoSeller, dt, false);
+    if (shadyNpc) animatePerson(shadyNpc, dt, false);
     updateFxTimers(dt);
     updateSmokePuffs(dt);
     // Pino steso: si rialza al parco
@@ -5001,6 +5574,7 @@
     updateSmoke3D(dt);
     updateVape3D(dt);
     updatePunch3D(dt);
+    updateGuns3D(dt);
     updateNpcs3D(dt);
     updatePolice3D(dt);
     // rigenerazione lenta della vita (più rapida con lo sballo)
@@ -5025,7 +5599,7 @@
       return;
     }
     // fermo mentre sceglie allo shop, l'armadio, l'autosalone o mentre si porta la canna/sigaretta alla bocca
-    if (S.storageOpen || S.shopOpen || S.autoOpen || S.elecOpen || S.phoneOpen || S.unboxing || (S.smoke && S.smoke.t < SMOKE_ANIM_DUR) || (S.vape && S.vape.t < 0.75)) {
+    if (S.storageOpen || S.shopOpen || S.autoOpen || S.elecOpen || S.shadyOpen || S.phoneOpen || S.unboxing || (S.smoke && S.smoke.t < SMOKE_ANIM_DUR) || (S.vape && S.vape.t < 0.75)) {
       pino.root.position.x = pino.x; pino.root.position.z = pino.z; pino.root.rotation.y = pino.yaw;
       animatePerson(pino, dt, false);
       return;
@@ -5735,6 +6309,7 @@
     if (S.storageOpen) closeStorage3D();
     if (S.autoOpen) closeAuto3D();
     if (S.elecOpen) closeElec3D();
+    if (S.shadyOpen) closeShady3D();
     if (S.phoneOpen) closePhone3D();
     if (S.unboxing) endUnbox3D(false);
     releasePointerLock();
@@ -5772,6 +6347,8 @@
     if (openHelp3d) openHelp3d.classList.toggle('hidden', !open);
     if (shop3d) shop3d.classList.add('hidden');
     if (fxChip3d) fxChip3d.classList.add('hidden');
+    if (ammo3d) ammo3d.classList.add('hidden');
+    lastAmmoKey = '';
     if (fx3d) fx3d.classList.remove('high', 'nic');
     if (modeRoot) modeRoot.classList.remove('fx-high', 'fx-nic');
     if (dealerTag) {
@@ -5830,6 +6407,7 @@
     if (smokeProp) smokeProp.visible = false;
     if (shop3d) shop3d.classList.add('hidden');
     if (elecModal) elecModal.classList.add('hidden');
+    if (shadyModal) shadyModal.classList.add('hidden');
     if (phone3d) phone3d.classList.add('hidden');
     if (unbox3d) { unbox3d.classList.add('hidden'); unbox3d.classList.remove('open'); }
     if (phoneScreen) phoneScreen.classList.remove('booting', 'flash');
@@ -5837,6 +6415,11 @@
     unboxTimer = 0; phoneBootTimer = 0; phoneClockTimer = 0;
     stopPhoneMusic();
     S.elecOpen = false; S.phoneOpen = false; S.unboxing = false;
+    S.shadyOpen = false; S.shot = null; S.reload = null; S.fireCd = 0; S.kills = 0;
+    S.guns = { pistol: { mag: 0, reserve: 0 }, revolver: { mag: 0, reserve: 0 }, rifle: { mag: 0, reserve: 0 } };
+    S.shadyStock = { pistol: 3, revolver: 3, rifle: 3 };
+    lastAmmoKey = '';
+    hideShotFx3D();
     S.phone.app = 'home'; S.phone.photoView = null; S.phone.photos = []; S.phone.notes = ''; S.phone.track = 0;
     clearGroundItems3D();
     resetSchoolBuyers3D();
@@ -5870,6 +6453,12 @@
       clerk.root.rotation.set(0, clerk.yaw, 0);
       resetPose(clerk); clerk.root.position.y = clerk.baseY;
     }
+    if (shadyNpc) {
+      shadyNpc.yaw = SHADY.yaw;
+      shadyNpc.root.position.set(SHADY.x, shadyNpc.baseY, SHADY.z);
+      shadyNpc.root.rotation.set(0, shadyNpc.yaw, 0);
+      resetPose(shadyNpc); shadyNpc.root.position.y = shadyNpc.baseY;
+    }
 
     desiredCameraPosition(S.camPos);
     S.camLook.set(pino.x, 1.28, pino.z - 2.2);
@@ -5894,7 +6483,7 @@
       for (let i = 0; i < OPEN_NPC_CAP - 1; i++) spawnNpc3D();
       spawnCop3D(0); spawnCop3D(2);
       updateHud3D(); updateZone3D(); updateTags3D();
-      toast3d('Open World: erba da Omar (E), rolla (R), vendi (E), pugni (F), fuma canna (G) o sigaretta (C). Shop 24H a destra, occhio alla polizia!', 'info', 7400);
+      toast3d('Open World: erba da Omar (E), rolla (R), vendi (E), pugni (F), fuma canna (G) o sigaretta (C). Shop 24H a destra, armi dal tizio losco in fondo a sud-ovest. Occhio alla polizia!', 'info', 7800);
     } else {
       phase3dText.textContent = 'Fase 1 · Compra';
       updateHud3D(); updateZone3D(); updateTags3D();
@@ -5943,6 +6532,9 @@
     removeAllCops3D();
     closeShop3D();
     if (S.elecOpen) { S.elecOpen = false; if (elecModal) elecModal.classList.add('hidden'); }
+    if (S.shadyOpen) { S.shadyOpen = false; if (shadyModal) shadyModal.classList.add('hidden'); }
+    S.shot = null; S.reload = null; S.fireCd = 0;
+    hideShotFx3D();
     if (S.phoneOpen) closePhone3D();
     if (S.unboxing) endUnbox3D(false);
     if (phone3d) phone3d.classList.add('hidden');
@@ -5986,6 +6578,12 @@
       dealer.root.rotation.set(0, dealer.yaw, 0);
       resetPose(dealer);
     }
+    if (shadyNpc) {
+      shadyNpc.yaw = SHADY.yaw;
+      shadyNpc.root.position.set(SHADY.x, shadyNpc.baseY, SHADY.z);
+      shadyNpc.root.rotation.set(0, shadyNpc.yaw, 0);
+      resetPose(shadyNpc);
+    }
     if (camera) { camera.fov = 52; camera.updateProjectionMatrix(); }
     if (window.syncTouch) window.syncTouch();
   }
@@ -5997,6 +6595,7 @@
     if (S.driving) { exitCar3D(); return; }
     if (S.phoneOpen || S.unboxing || S.elecOpen) { return; }
     if (S.mode === 'open' && S.shopOpen) { if (window.sfx) window.sfx('click'); closeShop3D(); return; }
+    if (S.mode === 'open' && S.shadyOpen) { if (window.sfx) window.sfx('click'); closeShady3D(); return; }
     if (S.mode === 'open' && (S.roll || S.koTimer > 0)) return;
     const tgt = computeTarget3D();
     if (!tgt) { if (window.sfx) window.sfx('deny'); return; }
@@ -6006,6 +6605,7 @@
     if (tgt.type === 'smokeHint') { smoke3D('joint'); return; }
     if (tgt.type === 'shop') { openShop3D(); return; }
     if (tgt.type === 'shopElec') { openElec3D(); return; }
+    if (tgt.type === 'shady') { openShady3D(); return; }
     if (tgt.type === 'schoolEnter') enterSchool3D();
     else if (tgt.type === 'schoolExit') exitSchool3D();
     else if (tgt.type === 'homeEnter') enterHome3D();
@@ -6174,6 +6774,7 @@
     positionTag(clerkTag, SHOP.clerkX, 2.5, SHOP.clerkZ, cityShow && open && !S.shopOpen);
     positionTag(autoTag, AUTOSALONE.x, 3.4, AUTOSALONE.z + AUTOSALONE.d / 2 + 0.5, cityShow && !S.driving && !S.autoOpen);
     positionTag(electroTag, ELECTRO.x, 5.35, ELECTRO.z - ELECTRO.d / 2 - 0.4, cityShow && open && !S.elecOpen && !S.phoneOpen && !S.unboxing && !S.driving);
+    positionTag(shadyTag, SHADY.x, 2.46, SHADY.z, cityShow && open && !S.shadyOpen && !S.phoneOpen && !S.unboxing && !S.driving);
     if (S.car && S.car.tagEl) positionTag(S.car.tagEl, S.car.x, 1.95, S.car.z, cityShow && !S.driving && !S.shopOpen && !S.roll && S.koTimer <= 0);
     for (let i = 0; i < S.ground.length; i++) {
       const gi = S.ground[i];
@@ -6247,6 +6848,7 @@
       if (S.autoOpen) { closeAuto3D(); return; }
       if (S.storageOpen) { closeStorage3D(); return; }
       if (S.elecOpen) { closeElec3D(); return; }
+      if (S.shadyOpen) { closeShady3D(); return; }
       if (S.shopOpen) { closeShop3D(); return; }
       if (S.state === 'play') pause3D();
       else if (S.state === 'paused') resume3D();
@@ -6424,6 +7026,16 @@
       const elecCloseBtn = $('elecCloseBtn');
       if (elecCloseBtn) elecCloseBtn.addEventListener('click', closeElec3D);
     }
+    if (shadyModal) {
+      shadyModal.addEventListener('click', (e) => { if (e.target === shadyModal) closeShady3D(); });
+      if (shadyBody) shadyBody.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-shady]');
+        if (!b || b.disabled) return;
+        buyShady3D(b.dataset.shady);
+      });
+      const shadyCloseBtn = $('shadyCloseBtn');
+      if (shadyCloseBtn) shadyCloseBtn.addEventListener('click', closeShady3D);
+    }
     if (phone3d) {
       const phoneCloseBtn = $('phoneCloseBtn');
       if (phoneCloseBtn) phoneCloseBtn.addEventListener('click', closePhone3D);
@@ -6470,24 +7082,26 @@
     if (sceneCanvas) {
       sceneCanvas.addEventListener('click', () => {
         if (!S.active || !S.firstPerson || S.state !== 'play') return;
-        if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen || S.elecOpen || S.phoneOpen || S.unboxing) return;
+        if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen || S.elecOpen || S.shadyOpen || S.phoneOpen || S.unboxing) return;
         if (document.pointerLockElement !== sceneCanvas && sceneCanvas.requestPointerLock) {
           try { sceneCanvas.requestPointerLock(); } catch (err) { /* ignora */ }
         }
       });
-      // Tasto sinistro del mouse = pugno quando lo slot 1 (tool) è attivo
+      // Tasto sinistro del mouse = pugno (slot 1 tool) o sparo (arma selezionata)
       sceneCanvas.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
         if (!S.active || S.state !== 'play' || S.pendingWin > 0) return;
         if (window.isActionBarOpen && window.isActionBarOpen()) return;
-        if (S.mode !== 'open' || !isToolActive()) return;
-        if (S.shopOpen || S.storageOpen || S.autoOpen || S.sleepT > 0 || S.driving || S.elecOpen || S.phoneOpen || S.unboxing) return;
+        if (S.mode !== 'open') return;
+        const wdef = selectedWeapon();
+        if (!isToolActive() && !wdef) return;
+        if (S.shopOpen || S.storageOpen || S.autoOpen || S.sleepT > 0 || S.driving || S.elecOpen || S.shadyOpen || S.phoneOpen || S.unboxing) return;
         e.preventDefault();
         if (S.firstPerson && document.pointerLockElement !== sceneCanvas) {
           if (sceneCanvas.requestPointerLock) { try { sceneCanvas.requestPointerLock(); } catch (err) { /* ignora */ } }
           return;
         }
-        punch3D();
+        if (wdef) fireWeapon3D(); else punch3D();
       });
     }
     document.addEventListener('mousemove', (e) => {
@@ -6554,6 +7168,18 @@
       openPhone: openPhone3D,
       closePhone: closePhone3D,
       openPhoneApp: openPhoneApp,
+      shady: SHADY,
+      weapons: WEAPONS,
+      openShady: openShady3D,
+      closeShady: closeShady3D,
+      buyShady: buyShady3D,
+      fire: fireWeapon3D,
+      reloadWeapon: reloadWeapon3D,
+      get shadyOpen() { return S.shadyOpen; },
+      get guns() { return S.guns; },
+      get shadyStock() { return S.shadyStock; },
+      get kills() { return S.kills; },
+      get reloading() { return !!S.reload; },
       get elecOpen() { return S.elecOpen; },
       get phoneOpen() { return S.phoneOpen; },
       get unboxing() { return S.unboxing; },
