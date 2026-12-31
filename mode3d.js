@@ -34,6 +34,7 @@
   const AVENUE = { x: 40, halfW: 3.5 };
   const LOT = { x1: 20, x2: 37, z1: -37, z2: -12 };
   const AUTOSALONE = { x: 28, z: -32.5, w: 16, d: 8, spot: { x: 28, z: -26.9, r: 2.1 }, exit: { x: 28, z: -19.0, yaw: 0 } };
+  const ELECTRO = { x: -17, z: 17.6, w: 8.6, d: 6.0, spot: { x: -17, z: 14.1, r: 2.35 }, phonePrice: 100 };
   const CAR_R = 1.05;
   const CAR_MODELS = [
     { id: 'ciao', name: 'Ciao 500', price: 40, maxSpeed: 9.5, accel: 5.4, steering: 1.55, resist: 0.55, color: 0xd9d3c4, css: '#d9d3c4', tag: 'Piccola e affidabile' },
@@ -153,6 +154,8 @@
   const hotbar3d = $('hotbar3d');
   const toolHint = $('toolHint');
   const autoModal = $('autoModal'), autoBody = $('autoBody'), autoCash = $('autoCash');
+  const elecModal = $('elecModal'), elecCash = $('elecCash'), elecBuyBtn = $('elecBuyPhone');
+  const unbox3d = $('unbox3d'), phone3d = $('phone3d'), phoneView = $('phoneView'), phoneClock = $('phoneClock'), phoneBattery = $('phoneBattery'), phoneScreen = $('phoneScreen');
   const radarCanvasEl = $('radar3dCanvas');
 
   /* ---------- STATO ---------- */
@@ -181,6 +184,8 @@
     customers: [],
     cut: null, sale: null,
     driving: false, car: null, ownedCar: null, autoOpen: false, carShake: 0,
+    elecOpen: false, phoneOpen: false, unboxing: false,
+    phone: { app: 'home', booted: false, photos: [], notes: '', photoView: null, music: null, openT: 0, track: 0 },
     firstPerson: false, fpPitch: 0, inHome: false, homeReturn: null, inSchool: false, schoolReturn: null,
     fridgeReady: true, sleepT: 0, sleepDone: false, storageOpen: false, stashBags: 0,
     target: null, timeScale: 1,
@@ -200,7 +205,7 @@
   const schoolTeachers = [];
   const schoolBuyers = [];
   const colliders = [];
-  let autoSeller = null, autoTag = null;
+  let autoSeller = null, autoTag = null, electroTag = null;
   let radarStatic = null, radarNextT = 0;
 
   /* ---------- UTILI ---------- */
@@ -698,6 +703,20 @@
       c.fillText('AUTOSALONE', w / 2, 56);
       c.fillStyle = '#8fd6ff'; c.font = '800 22px Nunito, "Trebuchet MS", sans-serif';
       c.fillText('AUTO NUOVE E USATE · CONSEGNA IMMEDIATA', w / 2, 108);
+    }, 1, 1);
+  }
+
+  function texElectroSign() {
+    return makeTexture(1024, 128, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#3a1c6e'); g.addColorStop(1, '#1c0d3a');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#7de3ff'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16);
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#f2fbff'; c.font = '400 72px Bangers, "Arial Black", Impact, sans-serif';
+      c.fillText('ELETTROPIÙ', w / 2, 54);
+      c.fillStyle = '#7de3ff'; c.font = '800 22px Nunito, "Trebuchet MS", sans-serif';
+      c.fillText('SMARTPHONE · ACCESSORI · RIPARAZIONI', w / 2, 106);
     }, 1, 1);
   }
 
@@ -2508,6 +2527,38 @@
       addRectCollider(14.7, -0.3, 18.4, 4.7);
     })();
 
+    // Negozio di elettronica ElettroPiù (lato sud, a ovest)
+    (function addElectro() {
+      const E = ELECTRO;
+      const ex1 = E.x - E.w / 2, ex2 = E.x + E.w / 2, ez1 = E.z - E.d / 2, ez2 = E.z + E.d / 2;
+      const wall = std(0x3b2a62, 0.86, 0);
+      const trim = std(0xe6e3f5, 0.8, 0);
+      const neon = std(0x7de3ff, 0.3, 0, { emissive: 0x39c8ff, emissiveIntensity: 1.15 });
+      const glass = std(0x142c4c, 0.12, 0.55, { emissive: 0x7de3ff, emissiveIntensity: 0.6 });
+      addBox(scene, E.w, 3.6, E.d, E.x, 1.82, E.z, wall);
+      addBox(scene, E.w + 0.7, 0.28, E.d + 0.8, E.x, 3.74, E.z, std(0x1c1334, 0.82, 0));
+      addBox(scene, E.w + 0.15, 0.14, E.d + 0.15, E.x, 3.55, E.z, trim);
+      // vetrina con telefoni in mostra
+      addBox(scene, E.w - 2.4, 1.9, 0.08, E.x, 1.75, ez1 - 0.02, glass, true);
+      for (let i = -2; i <= 2; i++) addBox(scene, 0.14, 2.15, 0.16, E.x + i * 1.55, 1.72, ez1 - 0.05, trim, true);
+      addBox(scene, E.w - 1.8, 0.16, 0.2, E.x, 2.78, ez1 - 0.05, trim, true);
+      addBox(scene, E.w - 1.8, 0.16, 0.2, E.x, 0.72, ez1 - 0.05, trim, true);
+      addBox(scene, 1.2, 2.25, 0.12, E.x, 1.14, ez1 - 0.09, std(0x241a44, 0.35, 0.3));
+      addBox(scene, 0.06, 0.55, 0.06, E.x + 0.36, 1.2, ez1 - 0.16, neon, true);
+      for (let i = 0; i < 4; i++) {
+        addBox(scene, 0.34, 0.62, 0.05, E.x - 2.1 + i * 1.4, 1.8, ez1 - 0.09, std(0x0c1220, 0.4, 0.2));
+        addBox(scene, 0.28, 0.54, 0.03, E.x - 2.1 + i * 1.4, 1.8, ez1 - 0.12, std(0x66d9ff, 0.25, 0, { emissive: 0x39c8ff, emissiveIntensity: 0.85 }), true);
+      }
+      // insegna sopra il tetto, rivolta verso il marciapiede
+      addBox(scene, E.w - 1.2, 1.15, 0.18, E.x, 4.55, ez1 - 0.12, std(0x140c2a, 0.82, 0));
+      const sign = new T.Mesh(new T.PlaneGeometry(E.w - 1.35, 1.02), std(0xffffff, 0.72, 0.04, { map: texElectroSign() }));
+      sign.position.set(E.x, 4.55, ez1 - 0.22); sign.rotation.y = Math.PI; scene.add(sign);
+      addBox(scene, 0.18, 0.7, 0.18, E.x - 2.9, 4.25, ez1 - 0.12, trim, true);
+      addBox(scene, 0.18, 0.7, 0.18, E.x + 2.9, 4.25, ez1 - 0.12, trim, true);
+      const el = new T.PointLight(0x7de3ff, 1.1, 13, 2); el.position.set(E.x, 3.4, ez1 - 2.0); scene.add(el);
+      addRectCollider(ex1, ez1, ex2, ez2);
+    })();
+
     // casa del protagonista e interno
     buildHouse3D(scene);
     buildHomeInterior3D(scene);
@@ -2585,6 +2636,10 @@
     schoolTag.className = 'tag3d dealer is-hidden';
     schoolTag.innerHTML = '<span class="tag-badge">🏫</span><span class="tag-dealer-text"><span class="tag-name">Scuola</span><small>premi E per entrare</small></span>';
     tagsEl.appendChild(schoolTag);
+    electroTag = document.createElement('div');
+    electroTag.className = 'tag3d dealer is-hidden';
+    electroTag.innerHTML = '<span class="tag-badge">📱</span><span class="tag-dealer-text"><span class="tag-name">ElettroPiù</span><small>Smartphone · premi E</small></span>';
+    tagsEl.appendChild(electroTag);
 
     resize3D();
   }
@@ -2631,7 +2686,8 @@
     ecig: { icon: '💨', name: 'E-cig', plural: 'Tiri e-cig' },
     energy: { icon: '⚡', name: 'Energetica', plural: 'Energetiche' },
     weed: { icon: '🌿', name: 'Erba', plural: "Porzioni d'erba" },
-    joint: { icon: '🍁', name: 'Canna', plural: 'Canne' }
+    joint: { icon: '🍁', name: 'Canna', plural: 'Canne' },
+    phone: { icon: '📱', name: 'Smartphone', plural: 'Smartphone' }
   };
   // Il tool "Corpo a corpo / Trasporto" vive sempre nello slot 1 e non si può togliere.
   function ensureToolSlot() {
@@ -2678,6 +2734,7 @@
     if (kind === 'energy') return ENERGY_CAP;
     if (kind === 'weed') return MAX_WEED;
     if (kind === 'joint') return JOINT_CAP;
+    if (kind === 'phone') return 1;
     return 0;
   }
   function invLabel(kind, n) {
@@ -2804,6 +2861,11 @@
       can.position.y = 0.12; g.add(can);
       const stripe = new T.Mesh(new T.CylinderGeometry(0.068, 0.068, 0.06, 12), new T.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.5 }));
       stripe.position.y = 0.12; g.add(stripe);
+    } else if (kind === 'phone') {
+      const body = new T.Mesh(new T.BoxGeometry(0.12, 0.025, 0.24), new T.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.35, metalness: 0.45 }));
+      body.position.y = 0.07; g.add(body);
+      const scr = new T.Mesh(new T.BoxGeometry(0.1, 0.008, 0.2), new T.MeshStandardMaterial({ color: 0x1b3a5c, emissive: 0x39c8ff, emissiveIntensity: 0.8, roughness: 0.25 }));
+      scr.position.y = 0.085; g.add(scr);
     } else if (kind === 'weed') {
       const bag = new T.Mesh(new T.IcosahedronGeometry(0.11, 0), new T.MeshStandardMaterial({ color: 0x3fae5c, roughness: 0.8, transparent: true, opacity: 0.9 }));
       bag.position.y = 0.13; g.add(bag);
@@ -2867,7 +2929,7 @@
   }
   function useSlot3D() {
     if (!S.active || S.state !== 'play' || S.pendingWin > 0) return;
-    if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen) return;
+    if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen || S.elecOpen || S.phoneOpen || S.unboxing) return;
     ensureToolSlot();
     const it = S.inv[S.invSel];
     if (!it) {
@@ -2880,6 +2942,7 @@
       if (window.sfx) window.sfx('deny');
       return;
     }
+    if (it.kind === 'phone') { openPhone3D(false); return; }
     if (it.kind === 'sig') { smoke3D('cig'); return; }
     if (it.kind === 'ecig') { vape3D(); return; }
     if (it.kind === 'joint') { smoke3D('joint'); return; }
@@ -2999,6 +3062,7 @@
       else if (x > 34.5 && x < 45.5 && z <= 21) { name = 'Viale Est'; sub = 'Collega la rotatoria all\'autosalone'; safe = true; }
       else if (x > -17.2 && x < -2.2 && z > -0.2 && z < 7.8) { name = 'Parco'; sub = 'Omar vende erba vicino alla panchina'; safe = true; }
       else if (Math.hypot(x - SHOP.frontX, z - SHOP.z) < 3.4) { name = 'Shop 24H'; sub = 'Sigarette, pacchetti ed energetiche'; safe = true; }
+      else if (Math.hypot(x - ELECTRO.spot.x, z - ELECTRO.spot.z) < 3.6) { name = 'ElettroPiù'; sub = 'Smartphone €100 con app incluse'; safe = true; }
       else if (z > -7.4 && z < -0.2) { name = 'Strada'; sub = 'Attraversa sulle strisce'; }
       else { name = 'Marciapiede'; sub = 'Cerca passanti e vendi le canne'; safe = true; }
     } else if (S.phase === 'buy') {
@@ -3019,7 +3083,7 @@
 
   function computeTarget3D() {
     if (!S.active || S.state !== 'play' || S.pendingWin > 0) return null;
-    if (S.autoOpen) return null;
+    if (S.autoOpen || S.phoneOpen || S.unboxing) return null;
     if (S.driving) return (S.car && Math.hypot(S.car.vx, S.car.vz) <= 2.2) ? { type: 'carExit' } : { type: 'carExitSlow' };
     if (S.inSchool) {
       if (S.storageOpen || S.sleepT > 0) return null;
@@ -3047,7 +3111,7 @@
     const atAuto = Math.hypot(pino.x - AUTOSALONE.spot.x, pino.z - AUTOSALONE.spot.z) < AUTOSALONE.spot.r;
     const nearCar = S.car && Math.hypot(pino.x - S.car.x, pino.z - S.car.z) < 2.75;
     if (S.mode === 'open') {
-      if (S.roll || S.koTimer > 0 || S.shopOpen) return null;
+      if (S.roll || S.koTimer > 0 || S.shopOpen || S.elecOpen) return null;
       const gOpen = nearestGroundItem3D(1.45);
       if (gOpen) return { type: 'pickup', item: gOpen };
       if (!S.carriedNpc && isToolActive()) {
@@ -3057,6 +3121,7 @@
       if (nearCar) return { type: 'carEnter' };
       if (atAuto) return { type: 'autosalone' };
       if (Math.hypot(pino.x - SHOP.frontX, pino.z - SHOP.z) < SHOP.radius && pino.x < 15.2) return { type: 'shop' };
+      if (Math.hypot(pino.x - ELECTRO.spot.x, pino.z - ELECTRO.spot.z) < ELECTRO.spot.r) return { type: 'shopElec' };
       const dO = Math.hypot(pino.x - SUPPLIER.x, pino.z - SUPPLIER.z);
       if (dO < 2.25) return { type: 'buyWeed' };
       if (S.joints > 0) {
@@ -3169,6 +3234,10 @@
       } else if (tgt.type === 'shop') {
         key = 'shop';
         html = '<kbd>E</kbd><span class="prompt-text"><span class="prompt-label">Shop 24H di Nadia</span><span class="prompt-sub">Sigarette · pacchetto · energetica</span></span>';
+      } else if (tgt.type === 'shopElec') {
+        const havePhone = invCount('phone') > 0;
+        key = 'shopElec';
+        html = '<kbd>E</kbd><span class="prompt-text"><span class="prompt-label">ElettroPiù · negozio di elettronica</span><span class="prompt-sub">' + (havePhone ? 'Hai già lo smartphone' : 'Smartphone €' + ELECTRO.phonePrice + ' · Fotocamera, Note, Mappe, Musica') + '</span></span>';
       } else if (tgt.type === 'smokeHint') {
         key = 'smokeHint|' + S.joints + '|' + (isToolActive() ? 'tool' : 'free');
         html = isToolActive()
@@ -3997,6 +4066,431 @@
     updateShopUi();
   }
 
+  /* ---------- OPEN WORLD: NEGOZIO DI ELETTRONICA ELETTROPIÙ ---------- */
+  function updateElecUi() {
+    if (elecCash) elecCash.textContent = 'Portafoglio: €' + S.money;
+    if (!elecBuyBtn) return;
+    const have = invCount('phone') > 0;
+    const price = ELECTRO.phonePrice;
+    const poor = !have && S.money < price;
+    elecBuyBtn.classList.toggle('poor', poor);
+    elecBuyBtn.classList.toggle('owned', have);
+    const priceEl = $('elecPhonePrice');
+    if (priceEl) priceEl.textContent = have ? 'Tuo' : (poor ? 'Ti servono €' + (price - S.money) : '€' + price);
+    const sub = elecBuyBtn.querySelector('.shop-info small');
+    if (sub) sub.textContent = have ? 'Già nello zaino: scegli lo slot e aprilo con Q' : '1 pezzo · app: Fotocamera, Galleria, Note, Mappe, Musica';
+  }
+
+  function openElec3D() {
+    if (S.mode !== 'open' || S.state !== 'play') return;
+    if (S.roll || S.koTimer > 0 || S.driving || S.autoOpen || S.elecOpen || S.phoneOpen || S.unboxing) return;
+    S.elecOpen = true;
+    input.clear();
+    releasePointerLock();
+    S.target = null;
+    hidePrompt3D();
+    updateElecUi();
+    if (elecModal) elecModal.classList.remove('hidden');
+    if (window.sfx) window.sfx('click');
+  }
+
+  function closeElec3D() {
+    if (!S.elecOpen) return;
+    S.elecOpen = false;
+    if (elecModal) elecModal.classList.add('hidden');
+    if (S.active && S.state === 'play') { S.target = computeTarget3D(); updatePrompt3D(); }
+  }
+
+  function pulseElecPhone3D(ok) {
+    if (!elecBuyBtn) return;
+    elecBuyBtn.classList.remove('bought', 'denied');
+    void elecBuyBtn.offsetWidth;
+    elecBuyBtn.classList.add(ok ? 'bought' : 'denied');
+    setTimeout(() => elecBuyBtn.classList.remove('bought', 'denied'), 650);
+  }
+
+  function buyPhone3D() {
+    if (!S.elecOpen || S.mode !== 'open' || S.state !== 'play') return;
+    const price = ELECTRO.phonePrice;
+    if (invCount('phone') > 0) {
+      toast3d('Hai già lo smartphone: aprilo dallo zaino con Q.', 'info', 2400);
+      pulseElecPhone3D(false);
+      if (window.sfx) window.sfx('deny');
+      return;
+    }
+    if (!invCanAdd('phone', 1)) {
+      toast3d('Zaino pieno: posa qualcosa a terra con X per liberare uno slot.', 'warn', 2800);
+      pulseElecPhone3D(false);
+      if (window.sfx) window.sfx('deny');
+      return;
+    }
+    if (S.money < price) {
+      toast3d('Ti servono €' + price + ' per lo smartphone. Ti mancano €' + (price - S.money) + '.', 'warn', 2600);
+      pulseElecPhone3D(false);
+      if (window.sfx) window.sfx('deny');
+      return;
+    }
+    S.money -= price;
+    invAdd('phone', 1);
+    pulseElecPhone3D(true);
+    if (window.sfx) window.sfx('sale');
+    float3d(ELECTRO.spot.x, 2.2, ELECTRO.spot.z, '-€' + price + ' · Smartphone', '#7de3ff');
+    toast3d('Comprato: Smartphone (€' + price + ')! È nello zaino: scegli lo slot con 1-5 e aprilo con Q.', 'good', 3800);
+    if (window.GameMeta) window.GameMeta.unlock('shop1');
+    updateHud3D();
+    updateElecUi();
+    closeElec3D();
+    startUnbox3D();
+  }
+
+  /* ---------- APERTURA SCATOLA + SMARTPHONE ---------- */
+  let unboxTimer = 0, phoneBootTimer = 0, phoneClockTimer = 0;
+
+  function startUnbox3D() {
+    S.unboxing = true;
+    input.clear();
+    releasePointerLock();
+    S.target = null;
+    hidePrompt3D();
+    if (unbox3d) {
+      unbox3d.classList.remove('hidden', 'open');
+      void unbox3d.offsetWidth;
+      unbox3d.classList.add('open');
+    }
+    if (window.sfx) window.sfx('click');
+    clearTimeout(unboxTimer);
+    unboxTimer = setTimeout(() => { endUnbox3D(true); }, 1900);
+  }
+
+  function endUnbox3D(openPhone) {
+    clearTimeout(unboxTimer);
+    unboxTimer = 0;
+    if (unbox3d) { unbox3d.classList.add('hidden'); unbox3d.classList.remove('open'); }
+    S.unboxing = false;
+    if (openPhone && S.active && S.state === 'play') openPhone3D(true);
+  }
+
+  const PHONE_APPS = [
+    { id: 'camera', name: 'Fotocamera', icon: '📷', color: '#3a4a5e' },
+    { id: 'gallery', name: 'Galleria', icon: '🖼️', color: '#5b3a6e' },
+    { id: 'notes', name: 'Note', icon: '📝', color: '#6e5a2a' },
+    { id: 'maps', name: 'Mappe', icon: '🗺️', color: '#2f6b4a' },
+    { id: 'music', name: 'Musica', icon: '🎵', color: '#7a2f4b' }
+  ];
+  const PHONE_SCENES = [
+    { id: 'park', name: 'Parco', emoji: '🌳', bg: 'linear-gradient(160deg,#7fd6a0,#2f7a52 60%,#1d3f33)' },
+    { id: 'street', name: 'Strada', emoji: '🚗', bg: 'linear-gradient(160deg,#9fc7ef,#4a6b8f 55%,#232f3e)' },
+    { id: 'school', name: 'Scuola', emoji: '🏫', bg: 'linear-gradient(160deg,#f3d7a0,#b98b52 55%,#4d3626)' },
+    { id: 'shop', name: 'Shop 24H', emoji: '🛒', bg: 'linear-gradient(160deg,#ffd27a,#d2643a 55%,#3e1e17)' },
+    { id: 'night', name: 'Notte', emoji: '🌙', bg: 'linear-gradient(160deg,#3d4d86,#1b2440 55%,#0a0e1a)' },
+    { id: 'selfie', name: 'Selfie', emoji: '😎', bg: 'linear-gradient(160deg,#f0b28a,#b96b58 55%,#4a2a2c)' }
+  ];
+  const PHONE_TRACKS = [
+    { name: 'Ritmo del Parco', notes: [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 349.23], step: 0.26 },
+    { name: 'Lo-fi Intervallo', notes: [220.00, 261.63, 329.63, 392.00, 349.23, 293.66, 261.63, 246.94], step: 0.34 },
+    { name: 'Gita in vista', notes: [392.00, 440.00, 493.88, 587.33, 523.25, 493.88, 440.00, 392.00], step: 0.22 }
+  ];
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function phoneNowLabel() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function phoneBatteryPct() {
+    const used = Math.max(0, Math.floor((S.t - (S.phone.openT || S.t)) / 45));
+    return clamp(86 - used, 12, 86);
+  }
+  function updatePhoneStatus() {
+    if (phoneClock) phoneClock.textContent = phoneNowLabel();
+    if (phoneBattery) phoneBattery.textContent = '🔋 ' + phoneBatteryPct() + '%';
+  }
+
+  function openPhone3D(boot) {
+    if (!S.active || S.state !== 'play' || S.phoneOpen || S.unboxing) return;
+    if (S.driving || S.autoOpen || S.roll || S.koTimer > 0 || S.sleepT > 0) return;
+    if (invCount('phone') <= 0) return;
+    if (S.shopOpen) closeShop3D();
+    if (S.elecOpen) closeElec3D();
+    if (S.storageOpen) closeStorage3D();
+    S.phoneOpen = true;
+    input.clear();
+    releasePointerLock();
+    S.target = null;
+    hidePrompt3D();
+    S.phone.openT = S.t;
+    S.phone.app = boot ? 'boot' : 'lock';
+    S.phone.photoView = null;
+    if (phone3d) phone3d.classList.remove('hidden');
+    if (phoneScreen) phoneScreen.classList.remove('booting', 'flash');
+    updatePhoneStatus();
+    renderPhoneView();
+    if (window.sfx) window.sfx('click');
+    clearInterval(phoneClockTimer);
+    phoneClockTimer = setInterval(() => { if (S.phoneOpen) updatePhoneStatus(); }, 15000);
+    clearTimeout(phoneBootTimer);
+    if (boot) {
+      if (phoneScreen) phoneScreen.classList.add('booting');
+      S.phone.booted = false;
+      phoneBootTimer = setTimeout(() => {
+        phoneBootTimer = 0;
+        if (!S.phoneOpen) return;
+        if (phoneScreen) phoneScreen.classList.remove('booting');
+        S.phone.booted = true;
+        S.phone.app = 'lock';
+        renderPhoneView();
+        if (window.sfx) window.sfx('restock');
+      }, 1700);
+    } else {
+      S.phone.booted = true;
+    }
+  }
+
+  function closePhone3D() {
+    if (!S.phoneOpen) return;
+    stopPhoneMusic();
+    S.phoneOpen = false;
+    clearTimeout(phoneBootTimer);
+    clearInterval(phoneClockTimer);
+    phoneBootTimer = 0; phoneClockTimer = 0;
+    if (phoneScreen) phoneScreen.classList.remove('booting', 'flash');
+    if (phone3d) phone3d.classList.add('hidden');
+    S.phone.app = 'home';
+    S.phone.photoView = null;
+    if (S.active && S.state === 'play') { S.target = computeTarget3D(); updatePrompt3D(); }
+    if (window.sfx) window.sfx('click');
+  }
+
+  function openPhoneApp(id) {
+    if (!S.phoneOpen) return;
+    const valid = { camera: 1, gallery: 1, notes: 1, maps: 1, music: 1 };
+    if (!valid[id]) return;
+    if (S.phone.app === 'music' && id !== 'music') stopPhoneMusic();
+    S.phone.app = id;
+    S.phone.photoView = null;
+    renderPhoneView();
+    if (window.sfx) window.sfx('click');
+  }
+
+  function phoneGoHome() {
+    if (!S.phoneOpen) return;
+    stopPhoneMusic();
+    S.phone.app = 'home';
+    S.phone.photoView = null;
+    renderPhoneView();
+    if (window.sfx) window.sfx('click');
+  }
+
+  function takePhonePhoto() {
+    if (!S.phoneOpen || S.phone.app !== 'camera') return;
+    const sc = PHONE_SCENES[Math.floor(Math.random() * PHONE_SCENES.length)];
+    const d = new Date();
+    const photo = {
+      id: 'p' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      ts: phoneNowLabel(), day: d.toLocaleDateString('it-IT'),
+      scene: sc.id, name: sc.name, emoji: sc.emoji, bg: sc.bg
+    };
+    S.phone.photos.unshift(photo);
+    if (S.phone.photos.length > 24) S.phone.photos.length = 24;
+    if (window.sfx) window.sfx('click');
+    renderPhoneView();
+    if (phoneScreen) {
+      phoneScreen.classList.remove('flash');
+      void phoneScreen.offsetWidth;
+      phoneScreen.classList.add('flash');
+      setTimeout(() => { if (phoneScreen) phoneScreen.classList.remove('flash'); }, 600);
+    }
+  }
+
+  function startPhoneMusic() {
+    stopPhoneMusic();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const track = PHONE_TRACKS[S.phone.track % PHONE_TRACKS.length];
+      const state = { ctx: ctx, timer: 0, step: 0, playing: true, master: ctx.createGain() };
+      state.master.gain.value = 0.1;
+      state.master.connect(ctx.destination);
+      const tick = () => {
+        if (!state.playing) return;
+        const f = track.notes[state.step % track.notes.length];
+        state.step += 1;
+        const t0 = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.85, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + track.step * 1.7);
+        osc.connect(g); g.connect(state.master);
+        osc.start(t0); osc.stop(t0 + track.step * 2);
+      };
+      tick();
+      state.timer = setInterval(tick, track.step * 1000);
+      S.phone.music = state;
+    } catch (err) { S.phone.music = null; }
+  }
+
+  function stopPhoneMusic() {
+    const m = S.phone && S.phone.music;
+    if (!m) return;
+    m.playing = false;
+    clearInterval(m.timer);
+    try { m.ctx.close(); } catch (err) { /* ignora */ }
+    S.phone.music = null;
+  }
+
+  function drawPhoneMap() {
+    const cv = $('phoneMapCanvas');
+    if (!cv) return;
+    const ctx = cv.getContext && cv.getContext('2d');
+    if (!ctx) return;
+    const W = cv.width, H = cv.height, pad = 14;
+    const wW = BOUNDS.maxX - BOUNDS.minX, wH = BOUNDS.maxZ - BOUNDS.minZ;
+    const sc = Math.min((W - pad * 2) / wW, (H - pad * 2) / wH);
+    const mx = (x) => pad + (x - BOUNDS.minX) * sc;
+    const mz = (z) => pad + (z - BOUNDS.minZ) * sc;
+    const rect = (x1, z1, x2, z2, col) => { ctx.fillStyle = col; ctx.fillRect(mx(x1), mz(z1), (x2 - x1) * sc, (z2 - z1) * sc); };
+    ctx.fillStyle = '#121c2b'; ctx.fillRect(0, 0, W, H);
+    rect(BOUNDS.minX, BOUNDS.minZ, BOUNDS.maxX, BOUNDS.maxZ, '#1d2b3d');
+    rect(-33, -0.3, 30, 12.5, '#28374a');
+    rect(-33, -7.3, 52, -0.3, '#3a4557');
+    rect(36.3, -37, 43.7, 24, '#3a4557');
+    rect(-17.2, 0.2, -2.2, 7.4, '#2b6044');
+    rect(-9, -24, 19, -10, '#3d4a58');
+    rect(20, -37, 37, -12, '#414c5c');
+    rect(ELECTRO.x - ELECTRO.w / 2, ELECTRO.z - ELECTRO.d / 2, ELECTRO.x + ELECTRO.w / 2, ELECTRO.z + ELECTRO.d / 2, '#5b3fa0');
+    const dot = (x, z, col, r) => {
+      ctx.beginPath(); ctx.arc(mx(x), mz(z), r || 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.stroke();
+    };
+    dot(SUPPLIER.x, SUPPLIER.z, '#8ff0b2');
+    dot(SHOP.frontX, SHOP.z, '#ffab6b');
+    dot(ELECTRO.spot.x, ELECTRO.spot.z, '#7de3ff', 3.8);
+    dot(AUTOSALONE.spot.x, AUTOSALONE.z, '#8fd6ff');
+    dot(HOME3_DOOR.x, HOME3_DOOR.z, '#f3efe6');
+    dot(SCH3_DOOR.x, SCH3_DOOR.z, '#ffe26b');
+    if (pino) {
+      dot(pino.x, pino.z, '#ff4b5c', 4.2);
+      ctx.beginPath(); ctx.arc(mx(pino.x), mz(pino.z), 7 + Math.sin(S.t * 4) * 1.6, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,75,92,.75)'; ctx.lineWidth = 1.4; ctx.stroke();
+    }
+    ctx.fillStyle = '#cfe6ff'; ctx.font = '700 8px Nimbus Sans, Arial, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('ELETTROPIÙ', mx(ELECTRO.x), Math.min(H - 3, mz(ELECTRO.z + ELECTRO.d / 2) + 10));
+  }
+
+  function phoneHeader(title) {
+    return '<div class="papp-head"><button class="papp-back" type="button" data-phone="home">‹ Indietro</button><strong>' + title + '</strong><span class="papp-head-pad"></span></div>';
+  }
+
+  function renderPhoneView() {
+    if (!phoneView) return;
+    const app = S.phone.app;
+    let html = '';
+    if (app === 'boot') {
+      html = '<div class="phone-lock boot"><span class="phone-logo">📱</span><strong>PINO PHONE</strong><span class="phone-boot-bar"><i></i></span><small>Accensione…</small></div>';
+    } else if (app === 'lock') {
+      const d = new Date();
+      const day = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+      html = '<div class="phone-lock">' +
+        '<span class="plock-date">' + escHtml(day) + '</span>' +
+        '<strong class="plock-time">' + phoneNowLabel() + '</strong>' +
+        '<span class="plock-lock" aria-hidden="true">🔒</span>' +
+        '<button class="plock-unlock" type="button" data-phone="unlock">Tocca per sbloccare</button>' +
+        '<span class="plock-foot">🔋 ' + phoneBatteryPct() + '% · PIN non serve</span>' +
+      '</div>';
+    } else if (app === 'home') {
+      const d = new Date();
+      const day = d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+      let appsHtml = '';
+      for (let i = 0; i < PHONE_APPS.length; i++) {
+        const a = PHONE_APPS[i];
+        appsHtml += '<button class="phone-app" type="button" data-phone-app="' + a.id + '" style="--app-bg:' + a.color + '">' +
+          '<span class="phone-app-ico" aria-hidden="true">' + a.icon + '</span><small>' + a.name + '</small></button>';
+      }
+      html = '<div class="phone-home">' +
+        '<div class="phome-head"><span class="phome-hi">Ciao, <b>' + escHtml(heroName3()) + '</b></span><span class="phome-date">' + escHtml(day) + '</span></div>' +
+        '<div class="phome-grid">' + appsHtml + '</div>' +
+        '<div class="phome-foot">Scegli un\'app · ' + S.phone.photos.length + ' foto</div>' +
+      '</div>';
+    } else if (app === 'camera') {
+      html = '<div class="papp papp-camera">' +
+        '<div class="pcam-view"><span class="pcam-sun"></span><span class="pcam-ground"></span><span class="pcam-reticle"></span><span class="pcam-rec">● CAM</span></div>' +
+        '<div class="pcam-bar">' +
+          '<button class="pcam-shot" type="button" data-phone="shutter" aria-label="Scatta foto"></button>' +
+          '<button class="pcam-gallery" type="button" data-phone="goGallery">🖼️ Galleria (' + S.phone.photos.length + ')</button>' +
+        '</div>' +
+        '<p class="papp-note">Anteprima simulata. Scatta una foto: finisce nella Galleria del telefono.</p>' +
+      '</div>';
+    } else if (app === 'gallery') {
+      let inner = '';
+      const view = S.phone.photoView;
+      if (view) {
+        let ph = null;
+        for (let i = 0; i < S.phone.photos.length; i++) if (S.phone.photos[i].id === view) { ph = S.phone.photos[i]; break; }
+        if (ph) {
+          inner = '<div class="pgall-view" style="background:' + ph.bg + '"><span class="pgall-emoji" aria-hidden="true">' + ph.emoji + '</span>' +
+            '<span class="pgall-cap">' + escHtml(ph.name) + ' · ' + escHtml(ph.ts) + '</span></div>' +
+            '<button class="papp-btn" type="button" data-phone="galleryBack">‹ Torna alla galleria</button>';
+        } else S.phone.photoView = null;
+      }
+      if (!S.phone.photoView) {
+        if (!S.phone.photos.length) {
+          inner = '<p class="papp-empty">Nessuna foto. Apri la Fotocamera e scatta!</p>' +
+            '<button class="papp-btn" type="button" data-phone-app="camera">📷 Apri Fotocamera</button>';
+        } else {
+          inner = '<div class="pgall-grid">';
+          for (let i = 0; i < S.phone.photos.length; i++) {
+            const ph = S.phone.photos[i];
+            inner += '<button class="pgall-item" type="button" data-photo="' + ph.id + '" style="background:' + ph.bg + '" aria-label="' + escHtml(ph.name) + ' ' + escHtml(ph.ts) + '">' +
+              '<span aria-hidden="true">' + ph.emoji + '</span><small>' + escHtml(ph.ts) + '</small></button>';
+          }
+          inner += '</div>';
+        }
+      }
+      html = '<div class="papp papp-gallery">' + phoneHeader('Galleria') + inner + '</div>';
+    } else if (app === 'notes') {
+      html = '<div class="papp papp-notes">' + phoneHeader('Note') +
+        '<textarea id="phoneNotes" class="pnotes" placeholder="Scrivi una nota…" aria-label="Note del telefono">' + escHtml(S.phone.notes) + '</textarea>' +
+        '<p class="papp-note">La nota si salva da sola mentre scrivi.</p>' +
+      '</div>';
+    } else if (app === 'maps') {
+      html = '<div class="papp papp-maps">' + phoneHeader('Mappe') +
+        '<canvas id="phoneMapCanvas" class="pmap" width="260" height="250" aria-label="Mappa della città"></canvas>' +
+        '<div class="pmap-legend">' +
+          '<span><i style="background:#ff4b5c"></i>Tu</span>' +
+          '<span><i style="background:#7de3ff"></i>ElettroPiù</span>' +
+          '<span><i style="background:#ffab6b"></i>Shop 24H</span>' +
+          '<span><i style="background:#8ff0b2"></i>Omar</span>' +
+          '<span><i style="background:#8fd6ff"></i>Autosalone</span>' +
+        '</div>' +
+      '</div>';
+    } else if (app === 'music') {
+      const playing = !!S.phone.music;
+      const cur = S.phone.track % PHONE_TRACKS.length;
+      let tracksHtml = '';
+      for (let i = 0; i < PHONE_TRACKS.length; i++) {
+        tracksHtml += '<button class="pmus-track' + (i === cur ? ' sel' : '') + '" type="button" data-track="' + i + '">' +
+          '<strong>' + PHONE_TRACKS[i].name + '</strong><small>' + (i === cur && playing ? 'In riproduzione' : 'Tocca per scegliere') + '</small></button>';
+      }
+      html = '<div class="papp papp-music">' + phoneHeader('Musica') +
+        '<div class="pmus-eq' + (playing ? ' playing' : '') + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+        '<div class="pmus-tracks">' + tracksHtml + '</div>' +
+        '<button class="papp-btn pmus-toggle" type="button" data-phone="musicToggle">' + (playing ? '⏸ Stop' : '▶ Riproduci') + '</button>' +
+        '<p class="papp-note">Musica sintetica dal telefono.</p>' +
+      '</div>';
+    } else {
+      S.phone.app = 'home';
+      renderPhoneView();
+      return;
+    }
+    phoneView.innerHTML = html;
+    if (app === 'maps') drawPhoneMap();
+  }
+
   /* ---------- OPEN WORLD: FUMO (CANNA E SIGARETTA) ---------- */
   function updateFxUi() {
     const high = S.active && S.mode === 'open' && S.highT > 0;
@@ -4531,7 +5025,7 @@
       return;
     }
     // fermo mentre sceglie allo shop, l'armadio, l'autosalone o mentre si porta la canna/sigaretta alla bocca
-    if (S.storageOpen || S.shopOpen || S.autoOpen || (S.smoke && S.smoke.t < SMOKE_ANIM_DUR) || (S.vape && S.vape.t < 0.75)) {
+    if (S.storageOpen || S.shopOpen || S.autoOpen || S.elecOpen || S.phoneOpen || S.unboxing || (S.smoke && S.smoke.t < SMOKE_ANIM_DUR) || (S.vape && S.vape.t < 0.75)) {
       pino.root.position.x = pino.x; pino.root.position.z = pino.z; pino.root.rotation.y = pino.yaw;
       animatePerson(pino, dt, false);
       return;
@@ -5240,6 +5734,9 @@
     input.clear();
     if (S.storageOpen) closeStorage3D();
     if (S.autoOpen) closeAuto3D();
+    if (S.elecOpen) closeElec3D();
+    if (S.phoneOpen) closePhone3D();
+    if (S.unboxing) endUnbox3D(false);
     releasePointerLock();
     S.state = 'paused';
     S.target = null;
@@ -5332,6 +5829,15 @@
     for (let i = 0; i < smokePuffs.length; i++) { smokePuffs[i].life = 0; smokePuffs[i].sp.visible = false; smokePuffs[i].mat.opacity = 0; }
     if (smokeProp) smokeProp.visible = false;
     if (shop3d) shop3d.classList.add('hidden');
+    if (elecModal) elecModal.classList.add('hidden');
+    if (phone3d) phone3d.classList.add('hidden');
+    if (unbox3d) { unbox3d.classList.add('hidden'); unbox3d.classList.remove('open'); }
+    if (phoneScreen) phoneScreen.classList.remove('booting', 'flash');
+    clearTimeout(unboxTimer); clearTimeout(phoneBootTimer); clearInterval(phoneClockTimer);
+    unboxTimer = 0; phoneBootTimer = 0; phoneClockTimer = 0;
+    stopPhoneMusic();
+    S.elecOpen = false; S.phoneOpen = false; S.unboxing = false;
+    S.phone.app = 'home'; S.phone.photoView = null; S.phone.photos = []; S.phone.notes = ''; S.phone.track = 0;
     clearGroundItems3D();
     resetSchoolBuyers3D();
     removeCar3D();
@@ -5436,6 +5942,13 @@
     for (let i = S.npcs.length - 1; i >= 0; i--) removeNpc3D(S.npcs[i]);
     removeAllCops3D();
     closeShop3D();
+    if (S.elecOpen) { S.elecOpen = false; if (elecModal) elecModal.classList.add('hidden'); }
+    if (S.phoneOpen) closePhone3D();
+    if (S.unboxing) endUnbox3D(false);
+    if (phone3d) phone3d.classList.add('hidden');
+    if (phoneScreen) phoneScreen.classList.remove('booting', 'flash');
+    S.phoneOpen = false; S.unboxing = false;
+    S.phone.app = 'home'; S.phone.photoView = null;
     clearGroundItems3D();
     removeCar3D();
     S.driving = false; S.autoOpen = false; S.carShake = 0;
@@ -5482,6 +5995,7 @@
     if (S.sleepT > 0) return;
     if (S.autoOpen) { closeAuto3D(); return; }
     if (S.driving) { exitCar3D(); return; }
+    if (S.phoneOpen || S.unboxing || S.elecOpen) { return; }
     if (S.mode === 'open' && S.shopOpen) { if (window.sfx) window.sfx('click'); closeShop3D(); return; }
     if (S.mode === 'open' && (S.roll || S.koTimer > 0)) return;
     const tgt = computeTarget3D();
@@ -5491,6 +6005,7 @@
     if (tgt.type === 'rollHint') { roll3D(); return; }
     if (tgt.type === 'smokeHint') { smoke3D('joint'); return; }
     if (tgt.type === 'shop') { openShop3D(); return; }
+    if (tgt.type === 'shopElec') { openElec3D(); return; }
     if (tgt.type === 'schoolEnter') enterSchool3D();
     else if (tgt.type === 'schoolExit') exitSchool3D();
     else if (tgt.type === 'homeEnter') enterHome3D();
@@ -5658,6 +6173,7 @@
     positionTag(dealerTag, SUPPLIER.x, 2.42, SUPPLIER.z, cityShow && (open || S.phase === 'buy'));
     positionTag(clerkTag, SHOP.clerkX, 2.5, SHOP.clerkZ, cityShow && open && !S.shopOpen);
     positionTag(autoTag, AUTOSALONE.x, 3.4, AUTOSALONE.z + AUTOSALONE.d / 2 + 0.5, cityShow && !S.driving && !S.autoOpen);
+    positionTag(electroTag, ELECTRO.x, 5.35, ELECTRO.z - ELECTRO.d / 2 - 0.4, cityShow && open && !S.elecOpen && !S.phoneOpen && !S.unboxing && !S.driving);
     if (S.car && S.car.tagEl) positionTag(S.car.tagEl, S.car.x, 1.95, S.car.z, cityShow && !S.driving && !S.shopOpen && !S.roll && S.koTimer <= 0);
     for (let i = 0; i < S.ground.length; i++) {
       const gi = S.ground[i];
@@ -5708,11 +6224,29 @@
     const c = e.code;
     if (c === 'KeyM') return; // gestito dal listener globale di game.js
     if (window.isSettingsOpen && window.isSettingsOpen()) return; // le impostazioni si chiudono dal listener globale
+    if (S.phoneOpen) {
+      if (S.phone.app === 'boot') return;
+      if (c === 'Escape' || c === 'KeyP') {
+        if (e.repeat) return;
+        e.preventDefault();
+        if (S.phone.app === 'home' || S.phone.app === 'lock') closePhone3D();
+        else if (S.phone.photoView) { S.phone.photoView = null; renderPhoneView(); }
+        else phoneGoHome();
+        return;
+      }
+      if (c === 'KeyE' || c === 'KeyR' || c === 'KeyF' || c === 'KeyG' || c === 'KeyC' || c === 'KeyQ' || c === 'KeyX' || c === 'Space' || c === 'KeyW' || c === 'KeyA' || c === 'KeyS' || c === 'KeyD' || c === 'ArrowUp' || c === 'ArrowDown' || c === 'ArrowLeft' || c === 'ArrowRight' || c.indexOf('Digit') === 0) {
+        e.preventDefault();
+        return;
+      }
+      return;
+    }
+    if (S.unboxing) { e.preventDefault(); return; }
     if (c === 'KeyP' || c === 'Escape') {
       if (e.repeat) return;
       e.preventDefault();
       if (S.autoOpen) { closeAuto3D(); return; }
       if (S.storageOpen) { closeStorage3D(); return; }
+      if (S.elecOpen) { closeElec3D(); return; }
       if (S.shopOpen) { closeShop3D(); return; }
       if (S.state === 'play') pause3D();
       else if (S.state === 'paused') resume3D();
@@ -5884,6 +6418,46 @@
       const autoCloseBtn = $('autoCloseBtn');
       if (autoCloseBtn) autoCloseBtn.addEventListener('click', closeAuto3D);
     }
+    if (elecModal) {
+      elecModal.addEventListener('click', (e) => { if (e.target === elecModal) closeElec3D(); });
+      if (elecBuyBtn) elecBuyBtn.addEventListener('click', buyPhone3D);
+      const elecCloseBtn = $('elecCloseBtn');
+      if (elecCloseBtn) elecCloseBtn.addEventListener('click', closeElec3D);
+    }
+    if (phone3d) {
+      const phoneCloseBtn = $('phoneCloseBtn');
+      if (phoneCloseBtn) phoneCloseBtn.addEventListener('click', closePhone3D);
+      const phoneHomeBtn = $('phoneHomeBtn');
+      if (phoneHomeBtn) phoneHomeBtn.addEventListener('click', phoneGoHome);
+      if (phoneView) {
+        phoneView.addEventListener('click', (e) => {
+          if (!S.phoneOpen) return;
+          const appBtn = e.target.closest('[data-phone-app]');
+          if (appBtn) { openPhoneApp(appBtn.dataset.phoneApp); return; }
+          const photoBtn = e.target.closest('[data-photo]');
+          if (photoBtn) { S.phone.photoView = photoBtn.dataset.photo; renderPhoneView(); return; }
+          const trackBtn = e.target.closest('[data-track]');
+          if (trackBtn) {
+            S.phone.track = Number(trackBtn.dataset.track) || 0;
+            if (S.phone.music) startPhoneMusic();
+            renderPhoneView();
+            return;
+          }
+          const actBtn = e.target.closest('[data-phone]');
+          if (!actBtn) return;
+          const a = actBtn.dataset.phone;
+          if (a === 'unlock') { S.phone.app = 'home'; S.phone.photoView = null; renderPhoneView(); if (window.sfx) window.sfx('click'); }
+          else if (a === 'home') phoneGoHome();
+          else if (a === 'shutter') takePhonePhoto();
+          else if (a === 'goGallery') openPhoneApp('gallery');
+          else if (a === 'galleryBack') { S.phone.photoView = null; renderPhoneView(); }
+          else if (a === 'musicToggle') { if (S.phone.music) stopPhoneMusic(); else startPhoneMusic(); renderPhoneView(); }
+        });
+        phoneView.addEventListener('input', (e) => {
+          if (e.target && e.target.id === 'phoneNotes') S.phone.notes = e.target.value;
+        });
+      }
+    }
     const openBtnH = $('openBtnH');
     if (openBtnH) openBtnH.addEventListener('click', () => honk3D());
     if (storageBody3) storageBody3.addEventListener('click', (e) => {
@@ -5896,7 +6470,7 @@
     if (sceneCanvas) {
       sceneCanvas.addEventListener('click', () => {
         if (!S.active || !S.firstPerson || S.state !== 'play') return;
-        if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen) return;
+        if (S.shopOpen || S.storageOpen || S.sleepT > 0 || S.driving || S.autoOpen || S.elecOpen || S.phoneOpen || S.unboxing) return;
         if (document.pointerLockElement !== sceneCanvas && sceneCanvas.requestPointerLock) {
           try { sceneCanvas.requestPointerLock(); } catch (err) { /* ignora */ }
         }
@@ -5907,7 +6481,7 @@
         if (!S.active || S.state !== 'play' || S.pendingWin > 0) return;
         if (window.isActionBarOpen && window.isActionBarOpen()) return;
         if (S.mode !== 'open' || !isToolActive()) return;
-        if (S.shopOpen || S.storageOpen || S.autoOpen || S.sleepT > 0 || S.driving) return;
+        if (S.shopOpen || S.storageOpen || S.autoOpen || S.sleepT > 0 || S.driving || S.elecOpen || S.phoneOpen || S.unboxing) return;
         e.preventDefault();
         if (S.firstPerson && document.pointerLockElement !== sceneCanvas) {
           if (sceneCanvas.requestPointerLock) { try { sceneCanvas.requestPointerLock(); } catch (err) { /* ignora */ } }
@@ -5973,6 +6547,16 @@
       openShop: openShop3D,
       closeShop: closeShop3D,
       buyShop: buyShop3D,
+      electro: ELECTRO,
+      openElec: openElec3D,
+      closeElec: closeElec3D,
+      buyPhone: buyPhone3D,
+      openPhone: openPhone3D,
+      closePhone: closePhone3D,
+      openPhoneApp: openPhoneApp,
+      get elecOpen() { return S.elecOpen; },
+      get phoneOpen() { return S.phoneOpen; },
+      get unboxing() { return S.unboxing; },
       alertPolice: alertPolice,
       pause: pause3D,
       resume: resume3D,

@@ -139,6 +139,15 @@ Tutte le collisioni (rettangoli per edifici e auto, cerchi per alberi, lampioni 
 - **Clacson** con `H` (o pulsante touch): i passanti vicini scappano. Investire un passante lo stende; investire un poliziotto porta l'attenzione della polizia al massimo.
 - In auto non puoi entrare in casa o a scuola, né usare lo shop: prima scendi.
 
+### 3D · ElettroPiù e smartphone
+
+- Sul lato sud della mappa (a ovest) c'è il negozio di elettronica **ElettroPiù**, con vetrina, insegna luminosa ed etichetta sopra il tetto. Avvicinati e premi `E` per aprire la scheda prodotto.
+- Lo **Smartphone** costa **€100**. Se non hai abbastanza soldi il pulsante lo dice («Ti servono €…») e l'acquisto viene rifiutato con suono e scossone. Se lo hai già, non puoi comprarne un secondo.
+- Dopo l'acquisto: scatola che si apre, telefono che si accende (boot), schermata di blocco con «Tocca per sbloccare» e home screen con orologio, batteria e icone.
+- Lo smartphone va nello zaino (1 slot). Scegli il suo slot con `1`–`5` e aprilo con `Q` (o con il tasto grande **Azione** su mobile).
+- App incluse: **Fotocamera** (anteprima simulata e scatto, con flash), **Galleria** (foto scattate, con vista grande), **Note** (si salva mentre scrivi), **Mappe** (mappa della città con la tua posizione e i negozi), **Musica** (3 brani sintetici con play/stop).
+- Pulsanti: **‹ Indietro** in ogni app, tondo sotto lo schermo per tornare alla home, **Chiudi ✕** (anche `Esc`/`P`) per riporre il telefono.
+
 ### 3D · Scuola
 
 Nel cortile, davanti alla porta d'ingresso dell'edificio scolastico, compare l'etichetta **SCUOLA**. Avvicinati alla porta e premi `E` per entrare (in Storia e in Open World).
